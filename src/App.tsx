@@ -10,6 +10,14 @@ import Dashboard from "./pages/admin/Dashboard";
 import Users from "./pages/admin/Users";
 import Vendors from "./pages/admin/Vendors";
 import Products from "./pages/admin/Products";
+import Finances from "./pages/admin/Finances";
+import Orders from "./pages/admin/Orders";
+import Moderation from "./pages/admin/Moderation";
+import Events from "./pages/admin/Events";
+import Notifications from "./pages/admin/Notifications";
+import Security from "./pages/admin/Security";
+import Categories from "./pages/admin/Categories";
+import Transactions from "./pages/admin/Transactions";
 
 const queryClient = new QueryClient();
 
@@ -27,12 +35,14 @@ const App = () => (
           <Route path="/admin/users" element={<AdminLayout><Users /></AdminLayout>} />
           <Route path="/admin/vendors" element={<AdminLayout><Vendors /></AdminLayout>} />
           <Route path="/admin/products" element={<AdminLayout><Products /></AdminLayout>} />
-          <Route path="/admin/finances" element={<AdminLayout><Index /></AdminLayout>} />
-          <Route path="/admin/orders" element={<AdminLayout><Index /></AdminLayout>} />
-          <Route path="/admin/moderation" element={<AdminLayout><Index /></AdminLayout>} />
-          <Route path="/admin/events" element={<AdminLayout><Index /></AdminLayout>} />
-          <Route path="/admin/notifications" element={<AdminLayout><Index /></AdminLayout>} />
-          <Route path="/admin/security" element={<AdminLayout><Index /></AdminLayout>} />
+          <Route path="/admin/finances" element={<AdminLayout><Finances /></AdminLayout>} />
+          <Route path="/admin/orders" element={<AdminLayout><Orders /></AdminLayout>} />
+          <Route path="/admin/moderation" element={<AdminLayout><Moderation /></AdminLayout>} />
+          <Route path="/admin/events" element={<AdminLayout><Events /></AdminLayout>} />
+          <Route path="/admin/notifications" element={<AdminLayout><Notifications /></AdminLayout>} />
+          <Route path="/admin/security" element={<AdminLayout><Security /></AdminLayout>} />
+          <Route path="/admin/categories" element={<AdminLayout><Categories /></AdminLayout>} />
+          <Route path="/admin/transactions" element={<AdminLayout><Transactions /></AdminLayout>} />
           <Route path="/admin/settings" element={<AdminLayout><Index /></AdminLayout>} />
           
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

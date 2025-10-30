@@ -37,6 +37,8 @@ const menuItems: MenuItem[] = [
   { icon: Calendar, label: "Événements", path: "/admin/events" },
   { icon: Bell, label: "Notifications", path: "/admin/notifications" },
   { icon: Shield, label: "Sécurité", path: "/admin/security" },
+  { icon: Package, label: "Catégories", path: "/admin/categories" },
+  { icon: DollarSign, label: "Transactions", path: "/admin/transactions" },
   { icon: Settings, label: "Paramètres", path: "/admin/settings" },
 ];
 
