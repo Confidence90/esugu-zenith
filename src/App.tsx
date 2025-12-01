@@ -1,3 +1,4 @@
+// App.tsx - VERSION AVEC ROUTES PROTÉGÉES
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,6 +7,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import AdminLayout from "./components/admin/AdminLayout";
+import AdminLogin from "./pages/admin/AdminLogin";
+import AdminRoute from "./components/auth/AdminRoute";
 import Dashboard from "./pages/admin/Dashboard";
 import Users from "./pages/admin/Users";
 import Vendors from "./pages/admin/Vendors";
@@ -31,19 +34,111 @@ const App = () => (
           <Route path="/" element={<Navigate to="/admin" replace />} />
           
           {/* Admin Routes */}
-          <Route path="/admin" element={<AdminLayout><Dashboard /></AdminLayout>} />
-          <Route path="/admin/users" element={<AdminLayout><Users /></AdminLayout>} />
-          <Route path="/admin/vendors" element={<AdminLayout><Vendors /></AdminLayout>} />
-          <Route path="/admin/products" element={<AdminLayout><Products /></AdminLayout>} />
-          <Route path="/admin/finances" element={<AdminLayout><Finances /></AdminLayout>} />
-          <Route path="/admin/orders" element={<AdminLayout><Orders /></AdminLayout>} />
-          <Route path="/admin/moderation" element={<AdminLayout><Moderation /></AdminLayout>} />
-          <Route path="/admin/events" element={<AdminLayout><Events /></AdminLayout>} />
-          <Route path="/admin/notifications" element={<AdminLayout><Notifications /></AdminLayout>} />
-          <Route path="/admin/security" element={<AdminLayout><Security /></AdminLayout>} />
-          <Route path="/admin/categories" element={<AdminLayout><Categories /></AdminLayout>} />
-          <Route path="/admin/transactions" element={<AdminLayout><Transactions /></AdminLayout>} />
-          <Route path="/admin/settings" element={<AdminLayout><Index /></AdminLayout>} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          
+          <Route path="/admin" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Dashboard />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/users" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Users />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/vendors" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Vendors />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/products" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Products />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/finances" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Finances />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/orders" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Orders />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/moderation" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Moderation />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/events" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Events />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/notifications" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Notifications />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/security" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Security />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/categories" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Categories />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/transactions" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Transactions />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+          
+          <Route path="/admin/settings" element={
+            <AdminRoute>
+              <AdminLayout>
+                <Index />
+              </AdminLayout>
+            </AdminRoute>
+          } />
           
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
