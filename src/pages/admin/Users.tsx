@@ -1,6 +1,6 @@
-// src/components/admin/Users.tsx - VERSION COMPLÈTE
+// src/components/admin/Users.tsx - VERSION COMPLÈTE AVEC ACTIONS D'ADMIN
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom"; // AJOUTER CET IMPORT
+import { useNavigate } from "react-router-dom";
 import { 
   Search, 
   Filter, 
@@ -14,12 +14,12 @@ import {
   MoreHorizontal,
   RefreshCw,
   Download,
-  Loader2
+  Loader2,
+  AlertCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -44,6 +44,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import StatCard from "@/components/admin/StatCard";
 import { usersApi } from "@/services/usersApi";
@@ -61,7 +71,6 @@ const roleLabels = {
   admin: "Administrateur",
 };
 
-// Fonction pour obtenir des stats par défaut - AJOUTER CETTE FONCTION
 function getDefaultStats(): Stats {
   return {
     total_users: 0,
@@ -76,6 +85,46 @@ function getDefaultStats(): Stats {
   };
 }
 
+// 🔥 FONCTION DE NORMALISATION AMÉLIORÉE
+function normalizeUserData(userData: any): User {
+  console.log('🔍 Normalisation des données utilisateur:', userData);
+  
+  // Extraction du rôle avec priorité
+  let role = 'buyer';
+  
+  if (userData.role && typeof userData.role === 'string') {
+    role = userData.role.toLowerCase();
+  } else if (userData.is_seller === true) {
+    role = 'seller';
+  } else if (userData.is_staff === true || userData.is_superuser === true) {
+    role = 'admin';
+  }
+  
+  console.log(`🎭 Rôle déterminé: ${role} pour ${userData.email}`);
+  
+  return {
+    id: userData.id || 0,
+    email: userData.email || '',
+    first_name: userData.first_name || userData.firstName || '',
+    last_name: userData.last_name || userData.lastName || '',
+    username: userData.username || userData.email?.split('@')[0] || '',
+    phone: userData.phone || '',
+    country_code: userData.country_code || '+223',
+    location: userData.location || '',
+    role: role as 'buyer' | 'seller' | 'admin',
+    is_staff: userData.is_staff || false,
+    is_superuser: userData.is_superuser || false,
+    is_active: userData.is_active !== undefined ? userData.is_active : true,
+    is_verified: userData.is_verified !== undefined ? userData.is_verified : true,
+    is_seller: userData.is_seller || role === 'seller',
+    is_seller_pending: userData.is_seller_pending || false,
+    auth_provider: userData.auth_provider || 'email',
+    created_at: userData.created_at || userData.createdAt || new Date().toISOString(),
+    last_login: userData.last_login || userData.lastLogin || null,
+    vendor_profile: userData.vendor_profile || null
+  };
+}
+
 export default function Users() {
   const [users, setUsers] = useState<User[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -84,14 +133,58 @@ export default function Users() {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const { toast } = useToast();
-  const navigate = useNavigate(); // AJOUTER CE HOOK
+  const navigate = useNavigate();
 
-  // Charger les utilisateurs et statistiques
+  // 🔥 AJOUTER ces états pour les actions d'admin
+  const [selectedUsers, setSelectedUsers] = useState<Set<number>>(new Set());
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showBulkActions, setShowBulkActions] = useState(false);
+  const [actionDialog, setActionDialog] = useState<{
+    open: boolean;
+    action: string;
+    title: string;
+    description: string;
+    confirmText: string;
+  }>({
+    open: false,
+    action: '',
+    title: '',
+    description: '',
+    confirmText: 'Confirmer'
+  });
+
+  // 🔥 AJOUTER ces actions dans le dropdown des actions de masse
+  const bulkActions = [
+    {
+      id: 'desactiver_utilisateurs',
+      label: '🚫 Désactiver les utilisateurs sélectionnés',
+      description: 'Rend les comptes inactifs',
+      variant: 'destructive' as const,
+    },
+    {
+      id: 'reinitialiser_mot_de_passe',
+      label: '🔁 Réinitialiser les mots de passe',
+      description: 'Définit le mot de passe à "demo1234"',
+      variant: 'default' as const,
+    },
+    {
+      id: 'demander_reinitialisation',
+      label: '🔐 Demander réinitialisation',
+      description: 'Envoie un code de réinitialisation par email',
+      variant: 'default' as const,
+    },
+    {
+      id: 'activer_utilisateurs',
+      label: '✅ Activer les utilisateurs sélectionnés',
+      description: 'Rend les comptes actifs',
+      variant: 'default' as const,
+    },
+  ];
+
   const loadUsers = async () => {
     try {
       setLoading(true);
       
-      // Vérifier d'abord l'authentification
       const token = localStorage.getItem('access_token') || 
                     localStorage.getItem('admin_access_token');
       
@@ -105,32 +198,51 @@ export default function Users() {
         return;
       }
       
-      // Récupérer les données
+      console.log('🔄 Chargement des utilisateurs...');
+      
       const [usersData, statsData] = await Promise.all([
         usersApi.getUsers().catch(err => {
-          console.warn('Erreur récupération utilisateurs:', err);
+          console.warn('❌ Erreur récupération utilisateurs:', err);
           return { results: [], count: 0 };
         }),
         usersApi.getUserStats().catch(err => {
-          console.warn('Erreur récupération stats:', err);
+          console.warn('❌ Erreur récupération stats:', err);
           return getDefaultStats();
         })
       ]);
       
-      // Normalize users response shape safely (check for 'results' first, then 'data')
-      if (usersData && 'results' in usersData) {
-        setUsers(usersData.results || []);
-      } else if (usersData && 'data' in usersData) {
-        // cast to any for cases where UsersResponse has a `data` property
-        setUsers((usersData as any).data || []);
-      } else {
-        setUsers([]);
+      console.log('✅ Données reçues:', {
+        hasResults: 'results' in usersData,
+        hasData: 'data' in usersData,
+        count: usersData.count || 0,
+        keys: Object.keys(usersData)
+      });
+      
+      let extractedUsers: any[] = [];
+      
+      if (usersData && 'results' in usersData && Array.isArray(usersData.results)) {
+        console.log('📊 Extraction depuis results:', usersData.results.length);
+        extractedUsers = usersData.results;
+      } else if (usersData && 'data' in usersData && Array.isArray(usersData.data)) {
+        console.log('📊 Extraction depuis data:', usersData.data.length);
+        extractedUsers = usersData.data;
+      } else if (Array.isArray(usersData)) {
+        console.log('📊 usersData est directement un tableau:', usersData.length);
+        extractedUsers = usersData;
       }
-
+      
+      // 🔥 NORMALISATION DES DONNÉES
+      const normalizedUsers = extractedUsers.map(user => normalizeUserData(user));
+      
+      console.log('📊 Utilisateurs normalisés:', normalizedUsers.length);
+      console.log('📊 Exemple d\'utilisateur normalisé:', normalizedUsers[0]);
+      console.log('📊 Rôles disponibles:', [...new Set(normalizedUsers.map(u => u.role))]);
+      
+      setUsers(normalizedUsers);
       setStats(statsData);
       
     } catch (error) {
-      console.error('Erreur lors du chargement:', error);
+      console.error('❌ Erreur lors du chargement:', error);
       const errorMessage = error instanceof Error ? error.message : "Erreur inconnue";
       
       if (errorMessage.includes('Session') || errorMessage.includes('authentifié')) {
@@ -139,7 +251,6 @@ export default function Users() {
           description: "Veuillez vous reconnecter",
           variant: "destructive",
         });
-        // Rediriger vers la page de login
         setTimeout(() => {
           localStorage.removeItem('access_token');
           localStorage.removeItem('admin_access_token');
@@ -161,100 +272,198 @@ export default function Users() {
     loadUsers();
   }, []);
 
-  // Ajoutez cette fonction de débogage
-  const debugFilter = () => {
-    console.log('🔍 DEBUG Filtres:');
-    console.log('- Role filter:', roleFilter);
-    console.log('- Status filter:', statusFilter);
-    console.log('- Search query:', searchQuery);
-    console.log('- Nombre d\'utilisateurs:', users.length);
-    
-    // Afficher les rôles uniques
-    const uniqueRoles = [...new Set(users.map(u => u.role))];
-    console.log('- Rôles uniques:', uniqueRoles);
-    
-    // Tester un utilisateur spécifique
-    if (users.length > 0) {
-      console.log('- Premier utilisateur:', {
-        role: users[0].role,
-        is_active: users[0].is_active,
-        email: users[0].email,
-      });
+  // 🔥 AJOUTER cette fonction pour gérer la sélection
+  const handleSelectUser = (userId: number, checked: boolean) => {
+    const newSelected = new Set(selectedUsers);
+    if (checked) {
+      newSelected.add(userId);
+    } else {
+      newSelected.delete(userId);
+    }
+    setSelectedUsers(newSelected);
+  };
+
+  // 🔥 AJOUTER cette fonction pour sélectionner tous les utilisateurs filtrés
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const allIds = new Set(filteredUsers.map(user => user.id));
+      setSelectedUsers(allIds);
+    } else {
+      setSelectedUsers(new Set());
     }
   };
 
-  // Filtrer les utilisateurs - VERSION AVANCÉE
-  const filteredUsers = users.filter(user => {
-    // Log pour déboguer chaque utilisateur
-    const debug = false; // Mettre à true pour activer le débogage
+  // 🔥 AJOUTER les actions administrateur
+  const handleAdminAction = async (action: string, specificUserIds?: number[]) => {
+    const userIds = specificUserIds || Array.from(selectedUsers);
     
+    if (userIds.length === 0) {
+      toast({
+        title: "Aucun utilisateur sélectionné",
+        description: "Veuillez sélectionner au moins un utilisateur",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Messages de confirmation
+    const actionConfigs = {
+      'desactiver_utilisateurs': {
+        title: "Désactiver les utilisateurs",
+        description: `Êtes-vous sûr de vouloir désactiver ${userIds.length} utilisateur(s) ? Les utilisateurs ne pourront plus se connecter.`,
+        confirmText: "Désactiver"
+      },
+      'reinitialiser_mot_de_passe': {
+        title: "Réinitialiser les mots de passe",
+        description: `Êtes-vous sûr de vouloir réinitialiser les mots de passe pour ${userIds.length} utilisateur(s) ? Le mot de passe par défaut sera "demo1234".`,
+        confirmText: "Réinitialiser"
+      },
+      'demander_reinitialisation': {
+        title: "Envoyer codes de réinitialisation",
+        description: `Êtes-vous sûr de vouloir envoyer des codes de réinitialisation par EMAIL à ${userIds.length} utilisateur(s) ?`,
+        confirmText: "Envoyer par email"
+      },
+      'activer_utilisateurs': {
+        title: "Activer les utilisateurs",
+        description: `Êtes-vous sûr de vouloir activer ${userIds.length} utilisateur(s) ?`,
+        confirmText: "Activer"
+      }
+    };
+
+    const config = actionConfigs[action as keyof typeof actionConfigs];
+    if (!config) return;
+
+    setActionDialog({
+      open: true,
+      action,
+      title: config.title,
+      description: config.description,
+      confirmText: config.confirmText
+    });
+  };
+
+  const executeAdminAction = async () => {
+    const { action } = actionDialog;
+    const userIds = Array.from(selectedUsers);
+
+    try {
+      setIsProcessing(true);
+      
+      switch (action) {
+        case 'desactiver_utilisateurs':
+          // Note: Vous devez implémenter bulkUpdateUsers dans usersApi
+          await Promise.all(
+            userIds.map(userId => 
+              usersApi.updateUser(userId, { is_active: false })
+            )
+          );
+          toast({
+            title: "Succès",
+            description: `${userIds.length} utilisateur(s) désactivé(s)`,
+          });
+          break;
+
+        case 'reinitialiser_mot_de_passe':
+          // Note: Vous devez implémenter bulkResetPasswords dans usersApi
+          // Pour l'instant, simulation
+          toast({
+            title: "Fonctionnalité à implémenter",
+            description: `Réinitialisation de mot de passe pour ${userIds.length} utilisateur(s)`,
+          });
+          break;
+
+        case 'demander_reinitialisation':
+          // Note: Vous devez implémenter bulkRequestPasswordReset dans usersApi
+          toast({
+            title: "Fonctionnalité à implémenter",
+            description: `Codes de réinitialisation pour ${userIds.length} utilisateur(s)`,
+          });
+          break;
+
+        case 'activer_utilisateurs':
+          await Promise.all(
+            userIds.map(userId => 
+              usersApi.updateUser(userId, { is_active: true })
+            )
+          );
+          toast({
+            title: "Succès",
+            description: `${userIds.length} utilisateur(s) activé(s)`,
+          });
+          break;
+      }
+
+      // Recharger les utilisateurs
+      await loadUsers();
+      setSelectedUsers(new Set());
+
+    } catch (error) {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Erreur lors de l'action",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+      setActionDialog(prev => ({ ...prev, open: false }));
+    }
+  };
+
+  // 🔥 FILTRAGE SIMPLIFIÉ
+  const filteredUsers = users.filter(user => {
     // 1. Recherche
     const matchesSearch = searchQuery === "" || 
-      (user.email && user.email.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (user.first_name && user.first_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (user.last_name && user.last_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (user.phone && user.phone.includes(searchQuery)) ||
-      false;
+      (user.phone && user.phone.includes(searchQuery));
     
     // 2. Filtre par rôle
-    let matchesRole = true;
-    if (roleFilter !== "all") {
-      // Normaliser le rôle
-      const normalizedUserRole = (user.role || '').toLowerCase().trim();
-      const normalizedFilter = roleFilter.toLowerCase();
-      
-      // Mapper les alias de rôles
-      const roleAliases: Record<string, string[]> = {
-        'buyer': ['buyer', 'client', 'customer', 'acheteur'],
-        'seller': ['seller', 'vendor', 'vendeur', 'merchant'],
-        'admin': ['admin', 'administrator', 'administrateur', 'superuser']
-      };
-      
-      if (roleAliases[normalizedFilter]) {
-        matchesRole = roleAliases[normalizedFilter].includes(normalizedUserRole);
-      } else {
-        matchesRole = normalizedUserRole === normalizedFilter;
-      }
-      
-      if (debug && !matchesRole) {
-        console.log(`❌ Rôle non matché: ${normalizedUserRole} vs ${normalizedFilter}`);
-      }
-    }
+    const matchesRole = roleFilter === "all" || user.role === roleFilter;
     
     // 3. Filtre par statut
-    let matchesStatus = true;
-    if (statusFilter !== "all") {
-      if (statusFilter === "active") {
-        matchesStatus = user.is_active === true;
-      } else if (statusFilter === "inactive") {
-        matchesStatus = user.is_active === false;
-      }
-      
-      if (debug && !matchesStatus) {
-        console.log(`❌ Statut non matché: ${user.is_active} vs ${statusFilter}`);
-      }
-    }
+    const matchesStatus = statusFilter === "all" || 
+      (statusFilter === "active" && user.is_active === true) ||
+      (statusFilter === "inactive" && user.is_active === false);
     
-    const result = matchesSearch && matchesRole && matchesStatus;
-    
-    if (debug && result) {
-      console.log(`✅ Utilisateur ${user.email} passé les filtres`);
-    }
-    
-    return result;
+    return matchesSearch && matchesRole && matchesStatus;
   });
+
+  const debugFilter = () => {
+    console.log('🔍 DEBUG COMPLET DES FILTRES:');
+    console.log('- Filtre rôle sélectionné:', roleFilter);
+    console.log('- Filtre statut sélectionné:', statusFilter);
+    console.log('- Recherche:', searchQuery);
+    console.log('- Nombre total d\'utilisateurs:', users.length);
+    console.log('- Nombre d\'utilisateurs filtrés:', filteredUsers.length);
+    
+    // Afficher les rôles uniques dans les données
+    const uniqueRoles = [...new Set(users.map(u => u.role))];
+    console.log('- Rôles uniques dans les données:', uniqueRoles);
+    
+    // Afficher les utilisateurs qui correspondent au filtre rôle
+    if (roleFilter !== "all") {
+      const matchingUsers = users.filter(u => u.role === roleFilter);
+      console.log(`- Utilisateurs avec rôle "${roleFilter}":`, matchingUsers.length);
+      console.log('- Détails:', matchingUsers.map(u => ({ 
+        email: u.email, 
+        role: u.role,
+        is_active: u.is_active 
+      })));
+    }
+  };
 
   const handleUserAction = async (action: string, user: User) => {
     try {
       switch (action) {
-        case 'Activer':
+        case 'activate':
           await usersApi.updateUser(user.id, { is_active: true });
           toast({
             title: "Succès",
             description: `Utilisateur ${user.email} activé`,
           });
           break;
-        case 'Désactiver':
+        case 'desactiver':
           await usersApi.updateUser(user.id, { is_active: false });
           toast({
             title: "Succès",
@@ -262,14 +471,12 @@ export default function Users() {
           });
           break;
         case 'Modifier le rôle':
-          // Implémentez la logique de modification de rôle
           toast({
             title: "Info",
             description: `Fonctionnalité de modification de rôle à implémenter`,
           });
-          break;
+          return;
       }
-      // Recharger les données
       await loadUsers();
     } catch (error) {
       toast({
@@ -281,11 +488,15 @@ export default function Users() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
+    try {
+      return new Date(dateString).toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    } catch {
+      return "N/A";
+    }
   };
 
   if (loading) {
@@ -298,312 +509,451 @@ export default function Users() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">
-            Gestion des utilisateurs
-          </h1>
-          <p className="text-muted-foreground">
-            Administrez les comptes utilisateurs de la plateforme
-          </p>
-        </div>
-        <Button variant="outline" className="gap-2">
-          <Download className="w-4 h-4" />
-          Exporter
-        </Button>
-      </div>
-
-      {/* Stats */}
-      {stats && (
-        <div className="grid gap-6 md:grid-cols-4">
-          <StatCard
-            title="Utilisateurs totaux"
-            value={stats.total_users?.toString() || "0"}
-            icon={UserCheck}
-            variant="default"
-            subtitle={`${stats.active_users} actifs`}
-          />
-          <StatCard
-            title="Vendeurs"
-            value={stats.sellers_count?.toString() || "0"}
-            icon={Shield}
-            variant="primary"
-            subtitle={`${stats.role_distribution?.seller || 0} enregistrés`}
-          />
-          <StatCard
-            title="Nouveaux aujourd'hui"
-            value={stats.new_users_today?.toString() || "0"}
-            icon={Calendar}
-            variant="warning"
-            subtitle="Inscriptions récentes"
-          />
-          <StatCard
-            title="Acheteurs"
-            value={stats.role_distribution?.buyer?.toString() || "0"}
-            icon={UserCheck}
-            variant="success"
-            subtitle="Clients actifs"
-          />
-        </div>
-      )}
-
-      {/* Users Table */}
-      <Card className="shadow-md">
-        <CardContent className="p-6">
-          {/* Toolbar */}
-          <div className="flex items-center gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher par email, nom, téléphone..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[150px]">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Tous les rôles" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les rôles</SelectItem>
-                <SelectItem value="buyer">Acheteurs</SelectItem>
-                <SelectItem value="seller">Vendeurs</SelectItem>
-                <SelectItem value="admin">Administrateurs</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Tous les statuts" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
-                <SelectItem value="active">Actifs</SelectItem>
-                <SelectItem value="inactive">Inactifs</SelectItem>
-              </SelectContent>
-            </Select>
-
+    <>
+      <div className="space-y-6 animate-in fade-in duration-500">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground mb-2">
+              Gestion des utilisateurs
+            </h1>
+            <p className="text-muted-foreground">
+              {users.length} utilisateur(s) sur la plateforme
+            </p>
+          </div>
+          <div className="flex gap-2">
             <Button 
               variant="outline" 
-              size="icon"
-              onClick={loadUsers}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            </Button>
-
-            {/* AJOUTEZ CE BOUTON DE RÉINITIALISATION DES FILTRES */}
-            <Button 
-              variant="outline" 
-              size="icon"
-              onClick={() => {
-                setSearchQuery("");
-                setRoleFilter("all");
-                setStatusFilter("all");
-              }}
-              title="Réinitialiser les filtres"
-            >
-              <Filter className="h-4 w-4 rotate-90" />
-            </Button>
-
-            {/* Bouton de débogage (optionnel) */}
-            <Button 
-              variant="ghost" 
               size="icon"
               onClick={debugFilter}
               title="Déboguer les filtres"
-              className="text-xs"
             >
               🐛
             </Button>
-          </div>
-
-          {/* Affichage des compteurs */}
-          <div className="mb-4 flex items-center gap-4 text-sm text-muted-foreground">
-            <div>
-              Total: <strong>{users.length}</strong> utilisateurs
-            </div>
-            <div>
-              Filtrés: <strong>{filteredUsers.length}</strong> utilisateurs
-            </div>
-            {searchQuery && (
-              <div className="text-blue-600">
-                Recherche: "{searchQuery}"
-              </div>
-            )}
-            {roleFilter !== "all" && (
-              <div className="text-green-600">
-                Rôle: {roleFilter === "buyer" ? "Acheteurs" : roleFilter === "seller" ? "Vendeurs" : "Administrateurs"}
-              </div>
-            )}
-            {statusFilter !== "all" && (
-              <div className="text-purple-600">
-                Statut: {statusFilter === "active" ? "Actifs" : "Inactifs"}
-              </div>
-            )}
-          </div>
-
-          {/* Table */}
-          <div className="rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Utilisateur</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Rôle</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Inscription</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      {users.length === 0 ? "Aucun utilisateur trouvé" : "Aucun utilisateur ne correspond aux filtres"}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredUsers.map((user) => (
-                    <TableRow key={user.id} className="hover:bg-muted/50">
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">
-                            {user.first_name} {user.last_name}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            @{user.username}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <Mail className="h-3 w-3 text-muted-foreground" />
-                            <p className="text-sm">{user.email}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Phone className="h-3 w-3 text-muted-foreground" />
-                            <p className="text-sm">{user.phone}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-3 w-3 text-muted-foreground" />
-                            <p className="text-sm">{user.location}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant="outline" 
-                          className={roleColors[user.role as keyof typeof roleColors] || "bg-gray-100 text-gray-700 border-gray-300"}
-                        >
-                          {roleLabels[user.role as keyof typeof roleLabels] || user.role}
-                        </Badge>
-                        {user.is_seller && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Vendeur {user.is_seller_pending ? "(En attente)" : "(Actif)"}
-                          </p>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <Badge 
-                            variant={user.is_active ? "default" : "secondary"}
-                            className={user.is_active 
-                              ? "bg-success-light text-success hover:bg-success-light border-success" 
-                              : "bg-muted text-muted-foreground hover:bg-muted"
-                            }
-                          >
-                            {user.is_active ? "Actif" : "Inactif"}
-                          </Badge>
-                          {!user.is_verified && (
-                            <Badge variant="outline" className="bg-warning-light text-warning border-warning">
-                              Non vérifié
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm">
-                          <p>{user.created_at ? formatDate(user.created_at) : "N/A"}</p>
-                          <p className="text-muted-foreground">
-                            {user.last_login ? `Connexion: ${formatDate(user.last_login)}` : "Jamais connecté"}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            
-                            {!user.is_active && (
-                              <DropdownMenuItem 
-                                onClick={() => handleUserAction('Activer', user)}
-                                className="text-success"
-                              >
-                                <UserCheck className="h-4 w-4 mr-2" />
-                                Activer
-                              </DropdownMenuItem>
-                            )}
-                            
-                            {user.is_active && (
-                              <DropdownMenuItem 
-                                onClick={() => handleUserAction('Désactiver', user)}
-                                className="text-destructive"
-                              >
-                                <UserX className="h-4 w-4 mr-2" />
-                                Désactiver
-                              </DropdownMenuItem>
-                            )}
-                            
-                            <DropdownMenuItem 
-                              onClick={() => handleUserAction('Modifier le rôle', user)}
-                            >
-                              <Shield className="h-4 w-4 mr-2" />
-                              Modifier le rôle
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Composant de débogage temporaire */}
-      {process.env.NODE_ENV === 'development' && (
-        <div className="fixed bottom-4 right-4 bg-gray-800 text-white p-4 rounded-lg shadow-lg z-50 max-w-xs">
-          <h4 className="font-bold mb-2">Debug Filtres</h4>
-          <div className="text-xs space-y-1">
-            <div>Filtre rôle: <strong>{roleFilter}</strong></div>
-            <div>Filtre statut: <strong>{statusFilter}</strong></div>
-            <div>Recherche: <strong>{searchQuery}</strong></div>
-            <div>Utilisateurs totaux: <strong>{users.length}</strong></div>
-            <div>Utilisateurs filtrés: <strong>{filteredUsers.length}</strong></div>
-            <button 
-              onClick={debugFilter}
-              className="mt-2 bg-blue-500 text-white px-2 py-1 text-xs rounded"
-            >
-              Afficher les logs
-            </button>
+            <Button variant="outline" className="gap-2">
+              <Download className="w-4 h-4" />
+              Exporter
+            </Button>
           </div>
         </div>
-      )}
-    </div>
+
+        {/* Stats */}
+        {stats && (
+          <div className="grid gap-6 md:grid-cols-4">
+            <StatCard
+              title="Utilisateurs totaux"
+              value={stats.total_users?.toString() || "0"}
+              icon={UserCheck}
+              variant="default"
+              subtitle={`${stats.active_users} actifs`}
+            />
+            <StatCard
+              title="Vendeurs"
+              value={stats.sellers_count?.toString() || "0"}
+              icon={Shield}
+              variant="primary"
+              subtitle={`${stats.role_distribution?.seller || 0} enregistrés`}
+            />
+            <StatCard
+              title="Nouveaux aujourd'hui"
+              value={stats.new_users_today?.toString() || "0"}
+              icon={Calendar}
+              variant="warning"
+              subtitle="Inscriptions récentes"
+            />
+            <StatCard
+              title="Acheteurs"
+              value={stats.role_distribution?.buyer?.toString() || "0"}
+              icon={UserCheck}
+              variant="success"
+              subtitle="Clients actifs"
+            />
+          </div>
+        )}
+
+        {/* Actions de masse */}
+        {selectedUsers.size > 0 && (
+          <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between animate-in slide-in-from-top duration-300">
+            <div className="flex items-center gap-3">
+              <span className="font-medium text-blue-800">
+                {selectedUsers.size} utilisateur(s) sélectionné(s)
+              </span>
+              <Badge variant="outline" className="bg-blue-100 text-blue-800">
+                {selectedUsers.size} sélectionné(s)
+              </Badge>
+            </div>
+            <div className="flex gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="default" disabled={isProcessing}>
+                    {isProcessing ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 mr-2" />
+                    )}
+                    Actions de masse
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel>Actions pour {selectedUsers.size} utilisateur(s)</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {bulkActions.map((action) => (
+                    <DropdownMenuItem
+                      key={action.id}
+                      onClick={() => handleAdminAction(action.id)}
+                      className={action.variant === 'destructive' ? 'text-red-600 focus:text-red-600' : ''}
+                    >
+                      {action.label}
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        {action.description}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    onClick={() => setSelectedUsers(new Set())}
+                    className="text-gray-500"
+                  >
+                    ✕ Annuler la sélection
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        )}
+
+        <Card className="shadow-md">
+          <CardContent className="p-6">
+            {/* Toolbar */}
+            <div className="flex items-center gap-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher par email, nom, téléphone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              
+              <Select value={roleFilter} onValueChange={setRoleFilter}>
+                <SelectTrigger className="w-[180px]">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Tous les rôles" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les rôles</SelectItem>
+                  <SelectItem value="buyer">Acheteurs</SelectItem>
+                  <SelectItem value="seller">Vendeurs</SelectItem>
+                  <SelectItem value="admin">Administrateurs</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Tous les statuts" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les statuts</SelectItem>
+                  <SelectItem value="active">Actifs</SelectItem>
+                  <SelectItem value="inactive">Inactifs</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button 
+                variant="outline" 
+                size="icon"
+                onClick={loadUsers}
+                disabled={loading}
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              </Button>
+
+              <Button 
+                variant="outline" 
+                size="icon"
+                onClick={() => {
+                  setSearchQuery("");
+                  setRoleFilter("all");
+                  setStatusFilter("all");
+                  setSelectedUsers(new Set());
+                }}
+                title="Réinitialiser les filtres"
+              >
+                <Filter className="h-4 w-4 rotate-90" />
+              </Button>
+            </div>
+
+            {/* Affichage des compteurs */}
+            <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+              <div className="px-3 py-1 bg-gray-100 rounded-full">
+                Total: <strong>{users.length}</strong> utilisateurs
+              </div>
+              <div className={`px-3 py-1 rounded-full ${filteredUsers.length > 0 ? 'bg-blue-100 text-blue-800' : 'bg-gray-100'}`}>
+                Filtrés: <strong>{filteredUsers.length}</strong> utilisateurs
+              </div>
+              {selectedUsers.size > 0 && (
+                <div className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full">
+                  ✅ Sélectionnés: <strong>{selectedUsers.size}</strong>
+                </div>
+              )}
+              {searchQuery && (
+                <div className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full">
+                  🔍 "{searchQuery}"
+                </div>
+              )}
+              {roleFilter !== "all" && (
+                <div className="px-3 py-1 bg-green-50 text-green-700 rounded-full">
+                  👤 {roleLabels[roleFilter as keyof typeof roleLabels] || roleFilter}
+                </div>
+              )}
+              {statusFilter !== "all" && (
+                <div className="px-3 py-1 bg-purple-50 text-purple-700 rounded-full">
+                  {statusFilter === "active" ? "✅ Actifs" : "❌ Inactifs"}
+                </div>
+              )}
+            </div>
+
+            {/* Table */}
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12">
+                      <div className="flex items-center">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-gray-300"
+                          checked={filteredUsers.length > 0 && selectedUsers.size === filteredUsers.length}
+                          onChange={(e) => handleSelectAll(e.target.checked)}
+                        />
+                      </div>
+                    </TableHead>
+                    <TableHead>Utilisateur</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Rôle</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead>Inscription</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                        {users.length === 0 ? (
+                          <div className="py-8">
+                            <div className="text-4xl mb-4">👥</div>
+                            <h3 className="text-lg font-semibold mb-2">Aucun utilisateur</h3>
+                            <p>Aucun utilisateur n'est inscrit sur la plateforme.</p>
+                          </div>
+                        ) : (
+                          <div className="py-8">
+                            <div className="text-4xl mb-4">🔍</div>
+                            <h3 className="text-lg font-semibold mb-2">Aucun résultat</h3>
+                            <p>Aucun utilisateur ne correspond aux critères de recherche.</p>
+                            <Button 
+                              variant="outline" 
+                              className="mt-4"
+                              onClick={() => {
+                                setSearchQuery("");
+                                setRoleFilter("all");
+                                setStatusFilter("all");
+                                setSelectedUsers(new Set());
+                              }}
+                            >
+                              Réinitialiser les filtres
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredUsers.map((user) => (
+                      <TableRow key={user.id} className="hover:bg-muted/50">
+                        <TableCell>
+                          <div className="flex items-center">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded border-gray-300"
+                              checked={selectedUsers.has(user.id)}
+                              onChange={(e) => handleSelectUser(user.id, e.target.checked)}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <p className="font-medium">
+                              {user.first_name} {user.last_name}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              @{user.username}
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Mail className="h-3 w-3 text-muted-foreground" />
+                              <p className="text-sm">{user.email}</p>
+                            </div>
+                            {user.phone && (
+                              <div className="flex items-center gap-2">
+                                <Phone className="h-3 w-3 text-muted-foreground" />
+                                <p className="text-sm">{user.phone}</p>
+                              </div>
+                            )}
+                            {user.location && (
+                              <div className="flex items-center gap-2">
+                                <MapPin className="h-3 w-3 text-muted-foreground" />
+                                <p className="text-sm">{user.location}</p>
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge 
+                            variant="outline" 
+                            className={`${roleColors[user.role as keyof typeof roleColors] || "bg-gray-100 text-gray-700 border-gray-300"} font-medium`}
+                          >
+                            {roleLabels[user.role as keyof typeof roleLabels] || user.role}
+                          </Badge>
+                          {user.is_seller && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {user.is_seller_pending ? "⏳ En attente" : "✅ Actif"}
+                            </p>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1">
+                            <Badge 
+                              variant={user.is_active ? "default" : "secondary"}
+                              className={`${user.is_active 
+                                ? "bg-green-100 text-green-800 hover:bg-green-100 border-green-200" 
+                                : "bg-gray-100 text-gray-600 hover:bg-gray-100 border-gray-200"} font-medium`}
+                            >
+                              {user.is_active ? "✅ Actif" : "❌ Inactif"}
+                            </Badge>
+                            {!user.is_verified && (
+                              <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                                ⚠️ Non vérifié
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-sm">
+                            <p className="font-medium">{user.created_at ? formatDate(user.created_at) : "N/A"}</p>
+                            {user.last_login && (
+                              <p className="text-muted-foreground">
+                                Connexion: {formatDate(user.last_login)}
+                              </p>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                              <DropdownMenuLabel>Actions pour {user.email}</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              
+                              {!user.is_active ? (
+                                <DropdownMenuItem 
+                                  onClick={() => handleAdminAction('activer_utilisateurs', [user.id])}
+                                  className="text-green-600"
+                                >
+                                  <UserCheck className="h-4 w-4 mr-2" />
+                                  ✅ Activer le compte
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem 
+                                  onClick={() => handleAdminAction('desactiver_utilisateurs', [user.id])}
+                                  className="text-red-600"
+                                >
+                                  <UserX className="h-4 w-4 mr-2" />
+                                  🚫 Désactiver le compte
+                                </DropdownMenuItem>
+                              )}
+                              
+                              <DropdownMenuItem 
+                                onClick={() => handleAdminAction('reinitialiser_mot_de_passe', [user.id])}
+                              >
+                                <RefreshCw className="h-4 w-4 mr-2" />
+                                🔁 Réinitialiser le mot de passe
+                              </DropdownMenuItem>
+                              
+                              <DropdownMenuItem 
+                                onClick={() => handleAdminAction('demander_reinitialisation', [user.id])}
+                              >
+                                <Mail className="h-4 w-4 mr-2" />
+                                🔐 Envoyer code par email
+                              </DropdownMenuItem>
+                              
+                              <DropdownMenuSeparator />
+                              
+                              <DropdownMenuItem 
+                                onClick={() => navigate(`/admin/users/${user.id}/edit`)}
+                              >
+                                ✏️ Modifier le profil
+                              </DropdownMenuItem>
+                              
+                              <DropdownMenuSeparator />
+                              
+                              <DropdownMenuItem 
+                                onClick={() => setSelectedUsers(new Set([user.id]))}
+                              >
+                                📝 Sélectionner pour actions groupées
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Dialog de confirmation pour les actions */}
+      <AlertDialog open={actionDialog.open} onOpenChange={(open) => setActionDialog(prev => ({ ...prev, open }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{actionDialog.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {actionDialog.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isProcessing}>Annuler</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={executeAdminAction}
+              disabled={isProcessing}
+              className={
+                actionDialog.action.includes('desactiver') 
+                  ? 'bg-red-600 hover:bg-red-700' 
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Traitement...
+                </>
+              ) : (
+                actionDialog.confirmText
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -110,6 +110,69 @@ export const usersApi = {
     }
   },
 
+  async bulkUpdateUsers(userIds: number[], data: Partial<User>): Promise<void> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/bulk-update/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        user_ids: userIds,
+        ...data
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status}`);
+    }
+  },
+
+  async bulkResetPasswords(userIds: number[]): Promise<void> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/bulk-reset-password/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({ user_ids: userIds }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status}`);
+    }
+  },
+
+  async bulkRequestPasswordReset(userIds: number[]): Promise<void> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/bulk-request-password-reset/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({ user_ids: userIds }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status}`);
+    }
+  },
+
   async updateUser(userId: number, data: Partial<User>): Promise<User> {
     try {
       const token = getAuthToken();
