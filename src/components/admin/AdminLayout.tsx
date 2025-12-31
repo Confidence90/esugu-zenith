@@ -1,6 +1,8 @@
 // src/components/admin/AdminLayout.tsx - VERSION CORRIGÉE
 import { ReactNode, useState, useEffect } from "react";
 import AdminAuthDebug from '@/components/debug/AdminAuthDebug';
+import {AdminHeader} from "./AdminHeader";
+import { mockAlerts } from "@/lib/mock-data";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -20,6 +22,7 @@ import {
   LogOut,
   LogIn,
   User,
+  MapPin
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -47,6 +50,7 @@ const menuItems: MenuItem[] = [
   { icon: Users, label: "Utilisateurs", path: "/admin/users" },
   { icon: Store, label: "Vendeurs", path: "/admin/vendors" },
   { icon: Package, label: "Produits", path: "/admin/products" },
+  {icon: MapPin, label: 'Géographie', path: '/admin/geography' },
   { icon: DollarSign, label: "Finances", path: "/admin/finances" },
   { icon: ShoppingCart, label: "Commandes", path: "/admin/orders" },
   { icon: MessageSquare, label: "Modération", path: "/admin/moderation" },
@@ -249,35 +253,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       {/* Main Content */}
       <div className="lg:pl-72">
         {/* Header */}
-        <header className="sticky top-0 z-30 bg-card border-b border-border shadow-sm">
-          <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu className="w-5 h-5" />
-            </Button>
-            
-            <div className="flex-1" />
-            
-            <div className="flex items-center gap-2">
-              {isAuthenticated && admin && (
-                <div className="flex items-center gap-3 mr-4">
-                  <span className="text-sm text-muted-foreground hidden sm:block">
-                    Connecté en tant que <strong>{admin.email}</strong>
-                  </span>
-                </div>
-              )}
-              
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full" />
-              </Button>
-            </div>
-          </div>
-        </header>
+        <AdminHeader 
+  title="Dashboard" 
+  subtitle="Vue d'ensemble de votre activité"
+  alertCount={mockAlerts.filter(a => a.priority === 'high').length}
+  onMenuClick={() => setSidebarOpen(true)}
+/>
+
 
         {/* Page Content */}
         <main className="p-4 sm:p-6 lg:p-8">

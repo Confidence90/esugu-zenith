@@ -1,71 +1,75 @@
 // src/hooks/useDashboardStats.ts - VERSION CORRIGÉE
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { dashboardApi } from '@/services/dashboardApi';
 
-export interface DashboardData {
-  stats: any;
-  recentOrders: any[];
-  topVendors: any[];
-}
-
 export function useDashboardStats() {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDashboardData = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       
-      console.log('🔄 Chargement des données dashboard...');
+      console.log('🔍 Début chargement dashboard...');
       
-      // Récupérer les statistiques principales
-      const stats = await dashboardApi.getDashboardStats();
+      // Tester d'abord la connexion
+      const connectionTest = await dashboardApi.testConnection();
+      console.log('📡 Test connexion:', connectionTest);
       
-      // Récupérer les autres données (avec gestion d'erreur)
-      let recentOrders: any[] = [];
-      let topVendors: any[] = [];
+      // Charger toutes les données en parallèle
+      const [stats, recentOrders, topVendors] = await Promise.all([
+        dashboardApi.getDashboardStats().catch(err => {
+          console.warn('⚠️ Erreur stats:', err);
+          return { total_users: 0, sellers_count: 0, new_users_today: 0 };
+        }),
+        dashboardApi.getRecentOrders().catch(err => {
+          console.warn('⚠️ Erreur commandes récentes:', err);
+          return dashboardApi.getMockRecentOrders();
+        }),
+        dashboardApi.getTopVendors().catch(err => {
+          console.warn('⚠️ Erreur top vendeurs:', err);
+          return dashboardApi.getMockTopVendors();
+        }),
+      ]);
       
-      try {
-        recentOrders = await dashboardApi.getRecentOrders();
-      } catch (err) {
-        console.warn('⚠️ Erreur récupération commandes récentes:', err);
-        recentOrders = dashboardApi.getMockRecentOrders();
-      }
-      
-      try {
-        topVendors = await dashboardApi.getTopVendors();
-      } catch (err) {
-        console.warn('⚠️ Erreur récupération top vendeurs:', err);
-        topVendors = dashboardApi.getMockTopVendors();
-      }
+      console.log('📊 Stats:', stats);
+      console.log('📦 Commandes récentes:', recentOrders);
+      console.log('🏆 Top vendeurs:', topVendors);
       
       setData({
         stats,
         recentOrders,
         topVendors,
+        lastUpdated: new Date().toISOString()
       });
       
-      console.log('✅ Données dashboard chargées avec succès');
+      console.log('✅ Dashboard chargé avec succès');
+    } catch (err: any) {
+      console.error('❌ Erreur chargement dashboard:', err);
+      setError(err.message || 'Erreur lors du chargement des données');
       
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erreur lors du chargement des données';
-      setError(errorMessage);
-      console.error('❌ Error fetching dashboard data:', err);
+      // Données de secours
+      setData({
+        stats: {
+          total_users: 0,
+          sellers_count: 0,
+          new_users_today: 0,
+          role_distribution: { buyer: 0, seller: 0, admin: 0 }
+        },
+        recentOrders: dashboardApi.getMockRecentOrders(),
+        topVendors: dashboardApi.getMockTopVendors(),
+        lastUpdated: new Date().toISOString()
+      });
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchDashboardData();
   }, []);
 
-  return {
-    data,
-    loading,
-    error,
-    refetch: fetchDashboardData,
-  };
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  return { data, loading, error, refetch: fetchStats };
 }

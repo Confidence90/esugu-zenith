@@ -12,7 +12,7 @@ import {
   MessageSquare,
   RefreshCw,
 } from "lucide-react";
-import StatCard from "@/components/admin/StatCard";
+import {StatCard} from "@/components/admin/StatCardv1";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,6 +97,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header */}
+      
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground mb-2">
@@ -113,7 +114,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {derivedStats.map((stat) => (
           <StatCard key={stat.title} {...stat} />
         ))}
