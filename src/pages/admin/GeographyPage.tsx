@@ -63,7 +63,7 @@ export function GeographyPage() {
 
           {/* Orders by country */}
           <div className="rounded-xl border border-border bg-card p-6">
-            <h3 className="text-lg font-semibold mb-6">Commandes par pays</h3>
+            <h3 className="text-lg font-semibold mb-6">Commandes par région</h3>
             <div className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart 
@@ -110,7 +110,7 @@ export function GeographyPage() {
 
         {/* Country details table */}
         <div className="rounded-xl border border-border bg-card p-6">
-          <h3 className="text-lg font-semibold mb-6">Détails par pays</h3>
+          <h3 className="text-lg font-semibold mb-6">Détails par Région</h3>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
