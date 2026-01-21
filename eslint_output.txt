@@ -1,0 +1,8 @@
+
+C:\Users\ADMIN\3D Objects\esugu-zenith\src\pages\admin\Users.tsx
+   89:38  error    Unexpected any. Specify a different type                                                                      @typescript-eslint/no-explicit-any
+  221:27  error    Unexpected any. Specify a different type                                                                      @typescript-eslint/no-explicit-any
+  273:6   warning  React Hook useEffect has a missing dependency: 'loadUsers'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 3 problems (2 errors, 1 warning)
+

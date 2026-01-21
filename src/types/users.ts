@@ -1,4 +1,32 @@
 // src/types/users.ts - AJOUTEZ CE FICHIER
+export interface VendorProfile {
+  id: number;
+  shop_name: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  description?: string;
+  address?: string;
+  business_license?: string;
+  tax_id?: string;
+  account_type: 'individual' | 'business';
+  is_completed: boolean;
+  status: 'pending' | 'approved' | 'rejected';
+  verification_status: 'pending' | 'verified' | 'rejected';
+  verification_notes?: string;
+  verified_at?: string;
+  created_at: string;
+  updated_at: string;
+  // Stats additionnelles pour l'admin
+  stats?: {
+    total_products: number;
+    total_sales: number;
+    total_revenue: number;
+    avg_rating: number;
+    total_reviews: number;
+  };
+}
+
 export interface User {
   id: number;
   email: string;
@@ -18,10 +46,7 @@ export interface User {
   auth_provider: string;
   created_at: string;
   last_login: string;
-  vendor_profile?: {
-    shop_name: string;
-    is_completed: boolean;
-  };
+  vendor_profile?: VendorProfile | null;
   avatar?: string;
   bio?: string;
   stripe_account_id?: string;
@@ -46,4 +71,7 @@ export interface UsersResponse {
   data?: User[];
   next?: string | null;
   previous?: string | null;
+}
+export interface AdminVendor extends User {
+  vendor_profile: VendorProfile; // 🔥 Garanti d'exister pour les vendeurs
 }

@@ -203,6 +203,140 @@ export const usersApi = {
       throw error;
     }
   },
+  
+   async approveVendorKyc(vendorId: number): Promise<any> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/approve-kyc/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Erreur HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+  },
+
+  async rejectVendorKyc(vendorId: number, reason?: string): Promise<any> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/reject-kyc/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reason }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Erreur HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+  },
+
+  async updateVendorStatus(vendorId: number, data: {
+    is_active?: boolean;
+    is_seller_pending?: boolean;
+    vendor_profile?: {
+      status?: 'pending' | 'approved' | 'rejected';
+    };
+  }): Promise<any> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/status/`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Erreur HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+  },
+
+  // 🔥 FONCTION POUR RÉCUPÉRER LES VENDEURS
+  async getVendors(params?: {
+    status?: string;
+    kyc_status?: string;
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }): Promise<any> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const queryParams = new URLSearchParams();
+    
+    if (params?.status) queryParams.append('status', params.status);
+    if (params?.kyc_status) queryParams.append('kyc_status', params.kyc_status);
+    if (params?.search) queryParams.append('search', params.search);
+    if (params?.page) queryParams.append('page', params.page.toString());
+    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+    
+    const queryString = queryParams.toString();
+    const url = `${API_BASE_URL}/users/admin/vendors/${queryString ? `?${queryString}` : ''}`;
+    
+    const response = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Erreur HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+  },
+
+  async getVendorsStats(): Promise<any> {
+    const token = getAuthToken();
+    if (!token) throw new Error('Non authentifié');
+
+    const url = `${API_BASE_URL}/users/admin/vendors/stats/`;
+    
+    const response = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `Erreur HTTP ${response.status}`);
+    }
+    
+    return await response.json();
+  },
 };
 
 function getDefaultStats(): Stats {
