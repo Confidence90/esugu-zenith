@@ -22,7 +22,7 @@ import {
   LogOut,
   LogIn,
   User,
-  MapPin
+  MapPin, Star
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ const menuItems: MenuItem[] = [
   { icon: Package, label: "Produits", path: "/admin/products" },
   {icon: MapPin, label: 'Géographie', path: '/admin/geography' },
   { icon: DollarSign, label: "Finances", path: "/admin/finances" },
+  { icon: Star, label: 'Avis', path: '/admin/reviews' },
   { icon: ShoppingCart, label: "Commandes", path: "/admin/orders" },
   { icon: MessageSquare, label: "Modération", path: "/admin/moderation" },
   { icon: Calendar, label: "Événements", path: "/admin/events" },

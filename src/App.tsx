@@ -22,6 +22,7 @@ import Security from "./pages/admin/Security";
 import Categories from "./pages/admin/Categories";
 import Transactions from "./pages/admin/Transactions";
 import {GeographyPage} from "./pages/admin/GeographyPage";
+import { ReviewsPage } from "./pages/admin/ReviewsPage";
 
 const queryClient = new QueryClient();
 
@@ -65,6 +66,14 @@ const App = () => (
             <AdminRoute>
               <AdminLayout>
                 <Products />
+              </AdminLayout>
+            </AdminRoute>
+          } />
+
+          <Route path="/admin/reviews" element={
+            <AdminRoute>
+              <AdminLayout>
+                <ReviewsPage />
               </AdminLayout>
             </AdminRoute>
           } />
