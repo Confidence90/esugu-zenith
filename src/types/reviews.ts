@@ -1,14 +1,16 @@
 // src/types/reviews.ts
 export interface Review {
   id: number;
-  reviewer: {
+  reviewer: number; // ID de l'utilisateur
+  reviewer_details?: { // Détails de l'utilisateur (optionnel)
     id: number;
     email: string;
     first_name: string;
     last_name: string;
     avatar?: string;
   };
-  reviewed: {
+  reviewed: number; // ID de l'utilisateur évalué
+  reviewed_details?: { // Détails de l'utilisateur évalué (optionnel)
     id: number;
     email: string;
     first_name: string;

@@ -1,46 +1,19 @@
-// src/components/admin/Vendors.tsx - VERSION AVEC DONNÉES RÉELLES
+// src/components/admin/Vendors.tsx
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { 
-  Store, 
-  Search, 
-  Filter,
-  CheckCircle,
-  XCircle,
-  Eye,
-  TrendingUp,
-  Package,
-  DollarSign,
-  Star,
-  MoreHorizontal,
-  RefreshCw,
-  Loader2,
-  AlertCircle,
-  User,
-  Mail,
-  Phone,
-  Calendar,
-  Shield
-} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,704 +23,1136 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { useToast } from "@/hooks/use-toast";
-import StatCard from "@/components/admin/StatCard";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { 
+  Search, 
+  Filter, 
+  MoreVertical, 
+  Eye, 
+  CheckCircle, 
+  XCircle, 
+  Download,
+  RefreshCw,
+  UserCheck,
+  UserX,
+  AlertCircle,
+  Loader2,
+  Mail,
+  Phone,
+  Store,
+  Calendar,
+  FileText,
+  Users,
+  TrendingUp,
+  Shield
+} from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usersApi } from "@/services/usersApi";
 import { vendorApi } from "@/services/vendorApi";
-import type { Vendor, VendorStats } from "@/types/vendor";
-
-const kycStatusColors = {
-  approved: "bg-success-light text-success border-success",
-  pending: "bg-warning-light text-warning border-warning",
-  rejected: "bg-destructive-light text-destructive border-destructive",
-};
-
-const kycStatusLabels = {
-  approved: "Approuvé",
-  pending: "En attente",
-  rejected: "Rejeté",
-};
-
-const accountTypeLabels = {
-  individual: "Individuel",
-  business: "Entreprise",
-};
-
-function getDefaultVendorStats(): VendorStats {
-  return {
-    total_vendors: 0,
-    active_vendors: 0,
-    pending_vendors: 0,
-    total_revenue: 0,
-    avg_rating: 0,
-    new_vendors_today: 0,
-    kyc_distribution: {
-      pending: 0,
-      approved: 0,
-      rejected: 0,
-    },
-  };
-}
+import type { User } from "@/types/users";
+import type { Vendor, VendorsResponse } from "@/types/vendor";
 
 export default function Vendors() {
+  const { toast } = useToast();
+  
+  // État pour les vendeurs
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [stats, setStats] = useState<VendorStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [stats, setStats] = useState<any>(null);
+  
+  // États pour la pagination et le filtrage
+  const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [kycFilter, setKycFilter] = useState<string>("all");
-  const { toast } = useToast();
-  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   
+  // États pour les modals et actions
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
-  const [actionDialog, setActionDialog] = useState<{
-    open: boolean;
-    type: 'activate' | 'deactivate' | 'approve' | 'reject';
-    title: string;
-    description: string;
-    confirmText: string;
-  }>({
-    open: false,
-    type: 'activate',
-    title: '',
-    description: '',
-    confirmText: 'Confirmer'
-  });
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [viewVendorModal, setViewVendorModal] = useState(false);
+  const [approveModal, setApproveModal] = useState(false);
+  const [rejectModal, setRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [processingAction, setProcessingAction] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [kycDetails, setKycDetails] = useState<any | null>(null);
+  const [loadingKyc, setLoadingKyc] = useState(false);
+
+
+  // Charger les vendeurs
+  useEffect(() => {
+    loadVendors();
+    loadStats();
+  }, [page, pageSize, statusFilter, kycFilter, refreshKey]);
 
   const loadVendors = async () => {
     try {
       setLoading(true);
       
-      const [vendorsData, statsData] = await Promise.all([
-        vendorApi.getVendors({
-          status: statusFilter !== 'all' ? statusFilter : undefined,
-          kyc_status: kycFilter !== 'all' ? kycFilter : undefined,
-          search: searchQuery || undefined,
-        }).catch(err => {
-          console.warn('❌ Erreur récupération vendeurs:', err);
-          return { results: [], count: 0, page: 1, page_size: 50, total_pages: 0 };
-        }),
-        vendorApi.getVendorStats().catch(err => {
-          console.warn('❌ Erreur récupération stats vendeurs:', err);
-          return getDefaultVendorStats();
-        })
-      ]);
+      const params: any = {
+        page,
+        page_size: pageSize,
+      };
       
-      console.log('✅ Données vendeurs reçues:', {
-        count: vendorsData.count || 0,
-        results: vendorsData.results?.length || 0,
-      });
+      if (statusFilter !== "all") {
+        params.status = statusFilter;
+      }
       
-      setVendors(vendorsData.results || []);
-      setStats(statsData);
+      if (kycFilter !== "all") {
+        params.kyc_status = kycFilter;
+      }
+      
+      if (searchTerm) {
+        params.search = searchTerm;
+      }
+      
+      const response: VendorsResponse = await usersApi.getVendors(params);
+      
+      setVendors(response.results || []);
+      setTotalPages(response.total_pages || 1);
+      setTotalCount(response.count || 0);
       
     } catch (error) {
-      console.error('❌ Erreur lors du chargement:', error);
-      const errorMessage = error instanceof Error ? error.message : "Erreur inconnue";
-      
-      if (errorMessage.includes('Session') || errorMessage.includes('authentifié')) {
-        toast({
-          title: "Session expirée",
-          description: "Veuillez vous reconnecter",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('admin_access_token');
-          navigate('/admin/login');
-        }, 2000);
-      } else {
-        toast({
-          title: "Erreur",
-          description: errorMessage,
-          variant: "destructive",
-        });
-      }
+      console.error("❌ Erreur:", error);
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Erreur lors du chargement",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadVendors();
-  }, []);
-
-  useEffect(() => {
-    // Débounce pour la recherche
-    const timer = setTimeout(() => {
-      loadVendors();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery, statusFilter, kycFilter]);
-
-  const handleVendorAction = (type: 'activate' | 'deactivate' | 'approve' | 'reject', vendor: Vendor) => {
-    setSelectedVendor(vendor);
-    
-    const actionConfigs = {
-      'activate': {
-        title: "Activer le vendeur",
-        description: `Êtes-vous sûr de vouloir activer ${vendor.vendor_profile?.shop_name || vendor.email} ?`,
-        confirmText: "Activer"
-      },
-      'deactivate': {
-        title: "Désactiver le vendeur",
-        description: `Êtes-vous sûr de vouloir désactiver ${vendor.vendor_profile?.shop_name || vendor.email} ?`,
-        confirmText: "Désactiver"
-      },
-      'approve': {
-        title: "Approuver le KYC",
-        description: `Êtes-vous sûr de vouloir approuver le KYC de ${vendor.vendor_profile?.shop_name || vendor.email} ?`,
-        confirmText: "Approuver"
-      },
-      'reject': {
-        title: "Rejeter le KYC",
-        description: `Êtes-vous sûr de vouloir rejeter le KYC de ${vendor.vendor_profile?.shop_name || vendor.email} ?`,
-        confirmText: "Rejeter"
-      }
-    };
-
-    setActionDialog({
-      open: true,
-      type,
-      ...actionConfigs[type]
-    });
+  const loadStats = async () => {
+    try {
+      const statsData = await usersApi.getVendorsStats();
+      setStats(statsData);
+    } catch (error) {
+      console.error("❌ Erreur stats:", error);
+    }
   };
 
-  const executeVendorAction = async () => {
-    if (!selectedVendor) return;
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(1);
+    loadVendors();
+  };
 
+const handleViewVendor = async (vendor: Vendor) => {
+  try {
+    setSelectedVendor(vendor);
+    setViewVendorModal(true);
+    setLoadingKyc(true);
+
+    const response = await vendorApi.getVendorKYCDetails(vendor.id);
+
+    // Extraire le premier enregistrement KYC
+    const record = response.kyc_records?.[0] || null;
+
+    if (record) {
+      const kyc = {
+        ...record,
+        documents: {
+          id_front: record.id_front_image,
+          id_back: record.id_back_image,
+          selfie_with_id: record.selfie_with_id,
+          proof_of_address: record.proof_of_address,
+          business_registration: record.business_registration,
+        }
+      };
+      console.log("✅ KYC DETAILS COMPLETS:", JSON.stringify(kyc, null, 2));
+      setKycDetails(kyc);
+    } else {
+      setKycDetails(null);
+    }
+
+  } catch (error) {
+    console.error("❌ Erreur KYC:", error);
+    toast({
+      title: "Erreur",
+      description: "Impossible de charger les documents KYC",
+      variant: "destructive",
+    });
+  } finally {
+    setLoadingKyc(false);
+  }
+};
+
+
+
+  const handleApprove = async () => {
+    if (!selectedVendor) return;
+    
     try {
-      setIsProcessing(true);
+      setProcessingAction(true);
+      await usersApi.approveVendorKyc(selectedVendor.id);
       
-      switch (actionDialog.type) {
-        case 'activate':
-          await vendorApi.updateVendorStatus(selectedVendor.id, { is_active: true });
-          toast({
-            title: "Succès",
-            description: `Vendeur ${selectedVendor.vendor_profile?.shop_name || selectedVendor.email} activé`,
-          });
-          break;
-          
-        case 'deactivate':
-          await vendorApi.updateVendorStatus(selectedVendor.id, { is_active: false });
-          toast({
-            title: "Succès",
-            description: `Vendeur ${selectedVendor.vendor_profile?.shop_name || selectedVendor.email} désactivé`,
-          });
-          break;
-          
-        case 'approve':
-          await vendorApi.approveVendorKYC(selectedVendor.id);
-          toast({
-            title: "Succès",
-            description: `KYC de ${selectedVendor.vendor_profile?.shop_name || selectedVendor.email} approuvé`,
-          });
-          break;
-          
-        case 'reject':
-          await vendorApi.rejectVendorKYC(selectedVendor.id);
-          toast({
-            title: "Succès",
-            description: `KYC de ${selectedVendor.vendor_profile?.shop_name || selectedVendor.email} rejeté`,
-          });
-          break;
-      }
+      toast({
+        title: "Succès",
+        description: "KYC approuvé avec succès",
+      });
       
-      // Recharger les données
-      await loadVendors();
+      setApproveModal(false);
+      setRefreshKey(prev => prev + 1); // Forcer le rechargement
       
     } catch (error) {
       toast({
         title: "Erreur",
-        description: error instanceof Error ? error.message : "Erreur lors de l'action",
+        description: error instanceof Error ? error.message : "Erreur lors de l'approbation",
         variant: "destructive",
       });
     } finally {
-      setIsProcessing(false);
-      setActionDialog(prev => ({ ...prev, open: false }));
-      setSelectedVendor(null);
+      setProcessingAction(false);
     }
   };
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "N/A";
+  const handleReject = async () => {
+    if (!selectedVendor) return;
+    
     try {
-      return new Date(dateString).toLocaleDateString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
+      setProcessingAction(true);
+      await usersApi.rejectVendorKyc(selectedVendor.id, rejectReason);
+      
+      toast({
+        title: "Succès",
+        description: "KYC rejeté avec succès",
       });
-    } catch {
-      return "N/A";
+      
+      setRejectModal(false);
+      setRejectReason("");
+      setRefreshKey(prev => prev + 1); // Forcer le rechargement
+      
+    } catch (error) {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Erreur lors du rejet",
+        variant: "destructive",
+      });
+    } finally {
+      setProcessingAction(false);
     }
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: 'XOF',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const getVendorDisplayName = (vendor: Vendor): string => {
-    if (vendor.vendor_profile?.shop_name) {
-      return vendor.vendor_profile.shop_name;
-    } else if (vendor.first_name && vendor.last_name) {
-      return `${vendor.first_name} ${vendor.last_name}`;
-    } else if (vendor.username) {
-      return vendor.username;
-    } else {
-      return vendor.email.split('@')[0];
+  const handleToggleActive = async (vendor: Vendor, isActive: boolean) => {
+    try {
+      await usersApi.updateVendorStatus(vendor.id, { 
+        is_active: isActive 
+      });
+      
+      toast({
+        title: "Succès",
+        description: `Vendeur ${isActive ? 'activé' : 'désactivé'} avec succès`,
+      });
+      
+      setRefreshKey(prev => prev + 1); // Forcer le rechargement
+      
+    } catch (error) {
+      toast({
+        title: "Erreur",
+        description: error instanceof Error ? error.message : "Erreur lors de la modification",
+        variant: "destructive",
+      });
     }
   };
 
-  const getVendorInitials = (vendor: Vendor): string => {
-    const name = getVendorDisplayName(vendor);
-    return name.charAt(0).toUpperCase();
+  const getStatusBadge = (vendor: Vendor) => {
+    const kycStatus = vendor.vendor_profile?.verification_status || 'pending';
+    
+    switch (kycStatus) {
+      case 'verified':
+        return (
+          <Badge variant="default" className="bg-green-500 text-white">
+            <CheckCircle className="h-3 w-3 mr-1" />
+            Vérifié
+          </Badge>
+        );
+      case 'rejected':
+        return (
+          <Badge variant="destructive">
+            <XCircle className="h-3 w-3 mr-1" />
+            Rejeté
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">
+            <AlertCircle className="h-3 w-3 mr-1" />
+            En attente
+          </Badge>
+        );
+    }
   };
 
-  const getKycStatus = (vendor: Vendor): string => {
-    if (!vendor.vendor_profile) return 'pending';
-    return vendor.vendor_profile.status || 'pending';
+  const getAccountStatusBadge = (vendor: Vendor) => {
+    if (!vendor.is_active) {
+      return (
+        <Badge variant="outline" className="border-red-200 text-red-600">
+          <UserX className="h-3 w-3 mr-1" />
+          Inactif
+        </Badge>
+      );
+    }
+    
+    if (vendor.is_seller_pending) {
+      return (
+        <Badge variant="outline" className="border-yellow-200 text-yellow-600">
+          <AlertCircle className="h-3 w-3 mr-1" />
+          En attente
+        </Badge>
+      );
+    }
+    
+    return (
+      <Badge variant="outline" className="border-green-200 text-green-600">
+        <UserCheck className="h-3 w-3 mr-1" />
+        Actif
+      </Badge>
+    );
   };
 
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
+  // Statistiques
   if (loading && vendors.length === 0) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <span className="ml-2">Chargement des vendeurs...</span>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-10 w-40" />
+        </div>
+        <div className="grid gap-6 md:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
   return (
-    <>
-      <div className="space-y-6 animate-in fade-in duration-500">
-        {/* Header */}
+    <div className="space-y-6">
+      {/* Header avec recherche */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">
-            Gestion des vendeurs
-          </h1>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Gestion des vendeurs</h1>
           <p className="text-muted-foreground">
-            Gérez les vendeurs et validez les demandes KYC
+            Gérez les vendeurs et leurs vérifications KYC
           </p>
         </div>
+        
+        <Button 
+          onClick={() => setRefreshKey(prev => prev + 1)} 
+          variant="outline"
+          className="gap-2"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Actualiser
+        </Button>
+      </div>
 
-        {/* Stats */}
-        {stats && (
-          <div className="grid gap-6 md:grid-cols-4">
-            <StatCard
-              title="Vendeurs actifs"
-              value={stats.active_vendors.toString()}
-              icon={Store}
-              variant="success"
-              subtitle={`Sur ${stats.total_vendors} total`}
-            />
-            <StatCard
-              title="En attente KYC"
-              value={stats.kyc_distribution.pending.toString()}
-              icon={CheckCircle}
-              variant="warning"
-              subtitle="À valider"
-            />
-            <StatCard
-              title="Revenus total"
-              value={formatCurrency(stats.total_revenue)}
-              icon={DollarSign}
-              variant="primary"
-              subtitle="30 derniers jours"
-            />
-            <StatCard
-              title="Note moyenne"
-              value={stats.avg_rating.toFixed(1)}
-              icon={Star}
-              variant="default"
-              subtitle="Sur 5"
-            />
-          </div>
-        )}
+      {/* Statistiques */}
+      <div className="grid gap-6 md:grid-cols-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Total vendeurs</p>
+                <p className="text-2xl font-bold">{stats?.total_vendors || 0}</p>
+              </div>
+              <Users className="h-8 w-8 text-primary" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">KYC en attente</p>
+                <p className="text-2xl font-bold text-yellow-600">
+                  {stats?.kyc_distribution?.pending || 0}
+                </p>
+              </div>
+              <AlertCircle className="h-8 w-8 text-yellow-500" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">KYC approuvés</p>
+                <p className="text-2xl font-bold text-green-600">
+                  {stats?.kyc_distribution?.approved || 0}
+                </p>
+              </div>
+              <CheckCircle className="h-8 w-8 text-green-500" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Nouveaux aujourd'hui</p>
+                <p className="text-2xl font-bold">{stats?.new_vendors_today || 0}</p>
+              </div>
+              <TrendingUp className="h-8 w-8 text-blue-500" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
-        {/* Vendors Table */}
-        <Card className="shadow-md">
-          <CardContent className="p-6">
-            {/* Toolbar */}
-            <div className="flex items-center gap-4 mb-6">
-              <div className="relative flex-1">
+      {/* Filtres et recherche */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <form onSubmit={handleSearch} className="flex-1">
+              <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Rechercher par boutique, propriétaire, email..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
+                  placeholder="Rechercher un vendeur..."
+                  className="pl-9"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
-              
+            </form>
+            
+            <div className="flex gap-3">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[150px]">
-                  <Filter className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Tous les statuts" />
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Statut compte" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
                   <SelectItem value="active">Actifs</SelectItem>
                   <SelectItem value="inactive">Inactifs</SelectItem>
+                  <SelectItem value="pending">En attente</SelectItem>
                 </SelectContent>
               </Select>
-
+              
               <Select value={kycFilter} onValueChange={setKycFilter}>
-                <SelectTrigger className="w-[150px]">
-                  <SelectValue placeholder="Tous KYC" />
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Statut KYC" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous KYC</SelectItem>
-                  <SelectItem value="pending">En attente</SelectItem>
-                  <SelectItem value="approved">Approuvés</SelectItem>
-                  <SelectItem value="rejected">Rejetés</SelectItem>
+                  <SelectItem value="all">Tous les KYC</SelectItem>
+                  <SelectItem value="pending">KYC en attente</SelectItem>
+                  <SelectItem value="verified">KYC vérifiés</SelectItem>
+                  <SelectItem value="rejected">KYC rejetés</SelectItem>
                 </SelectContent>
               </Select>
-
-              <Button 
-                variant="outline" 
-                size="icon"
-                onClick={loadVendors}
-                disabled={loading}
-              >
-                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              </Button>
-
-              <Button 
-                variant="outline" 
-                size="icon"
-                onClick={() => {
-                  setSearchQuery("");
-                  setStatusFilter("all");
-                  setKycFilter("all");
-                }}
-                title="Réinitialiser les filtres"
-              >
-                <Filter className="h-4 w-4 rotate-90" />
-              </Button>
             </div>
+          </div>
+        </CardContent>
+      </Card>
 
-            {/* Affichage des compteurs */}
-            <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-              <div className="px-3 py-1 bg-gray-100 rounded-full">
-                Total: <strong>{vendors.length}</strong> vendeur(s)
-              </div>
-              {searchQuery && (
-                <div className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full">
-                  🔍 "{searchQuery}"
-                </div>
-              )}
-              {statusFilter !== "all" && (
-                <div className="px-3 py-1 bg-green-50 text-green-700 rounded-full">
-                  {statusFilter === "active" ? "✅ Actifs" : "❌ Inactifs"}
-                </div>
-              )}
-              {kycFilter !== "all" && (
-                <div className="px-3 py-1 bg-purple-50 text-purple-700 rounded-full">
-                  KYC: {kycStatusLabels[kycFilter as keyof typeof kycStatusLabels]}
-                </div>
-              )}
-            </div>
-
-            {/* Table */}
-            <div className="rounded-lg border">
-              <Table>
-                <TableHeader>
+      {/* Tableau des vendeurs */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Liste des vendeurs</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Vendeur</TableHead>
+                  <TableHead>Boutique</TableHead>
+                  <TableHead>Contact</TableHead>
+                  <TableHead>Inscription</TableHead>
+                  <TableHead>Statut KYC</TableHead>
+                  <TableHead>Statut compte</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading && vendors.length === 0 ? (
+                  [...Array(5)].map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-32" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : vendors.length === 0 ? (
                   <TableRow>
-                    <TableHead>Boutique</TableHead>
-                    <TableHead>Propriétaire</TableHead>
-                    <TableHead>Performances</TableHead>
-                    <TableHead>KYC</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableCell colSpan={7} className="text-center py-8">
+                      <div className="flex flex-col items-center">
+                        <Users className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
+                        <p className="text-muted-foreground">Aucun vendeur trouvé</p>
+                      </div>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {vendors.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        {loading ? (
-                          <div className="flex items-center justify-center">
-                            <Loader2 className="h-6 w-6 animate-spin mr-2" />
-                            Chargement...
+                ) : (
+                  vendors.map((vendor) => (
+                    <TableRow key={vendor.id}>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">
+                            {vendor.first_name} {vendor.last_name}
                           </div>
-                        ) : (
-                          <div className="py-8">
-                            <div className="text-4xl mb-4">🏪</div>
-                            <h3 className="text-lg font-semibold mb-2">Aucun vendeur trouvé</h3>
-                            <p>Aucun vendeur ne correspond aux critères de recherche.</p>
-                            <Button 
-                              variant="outline" 
-                              className="mt-4"
-                              onClick={() => {
-                                setSearchQuery("");
-                                setStatusFilter("all");
-                                setKycFilter("all");
-                              }}
-                            >
-                              Réinitialiser les filtres
+                          <div className="text-sm text-muted-foreground">
+                            {vendor.email}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Store className="h-3 w-3 text-muted-foreground" />
+                          <span>{vendor.vendor_profile?.shop_name || "Sans boutique"}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1">
+                            <Mail className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-sm">{vendor.email}</span>
+                          </div>
+                          {vendor.phone && (
+                            <div className="flex items-center gap-1">
+                              <Phone className="h-3 w-3 text-muted-foreground" />
+                              <span className="text-sm">{vendor.phone}</span>
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-muted-foreground" />
+                          <span>{formatDate(vendor.created_at)}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>{getStatusBadge(vendor)}</TableCell>
+                      <TableCell>{getAccountStatusBadge(vendor)}</TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <MoreVertical className="h-4 w-4" />
+                              <span className="sr-only">Actions</span>
                             </Button>
-                          </div>
-                        )}
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => handleViewVendor(vendor)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              Voir détails
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            
+                            {/* Actions selon le statut KYC */}
+                            {vendor.vendor_profile?.verification_status === 'pending' && (
+                              <>
+                                <DropdownMenuItem onClick={() => {
+                                  setSelectedVendor(vendor);
+                                  setApproveModal(true);
+                                }}>
+                                  <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                                  Approuver KYC
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => {
+                                  setSelectedVendor(vendor);
+                                  setRejectModal(true);
+                                }}>
+                                  <XCircle className="h-4 w-4 mr-2 text-red-600" />
+                                  Rejeter KYC
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            
+                            {/* Actions sur le compte */}
+                            {vendor.is_active ? (
+                              <DropdownMenuItem onClick={() => handleToggleActive(vendor, false)}>
+                                <UserX className="h-4 w-4 mr-2 text-amber-600" />
+                                Désactiver le compte
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem onClick={() => handleToggleActive(vendor, true)}>
+                                <UserCheck className="h-4 w-4 mr-2 text-green-600" />
+                                Activer le compte
+                              </DropdownMenuItem>
+                            )}
+                            
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem>
+                              <Mail className="h-4 w-4 mr-2" />
+                              Contacter
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  ) : (
-                    vendors.map((vendor) => {
-                      const kycStatus = getKycStatus(vendor);
-                      const displayName = getVendorDisplayName(vendor);
-                      const initials = getVendorInitials(vendor);
-                      
-                      return (
-                        <TableRow key={vendor.id} className="hover:bg-muted/50">
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground font-bold">
-                                {initials}
-                              </div>
-                              <div>
-                                <p className="font-medium">{displayName}</p>
-                                <div className="flex items-center gap-1 mt-1">
-                                  <Star className="w-3 h-3 fill-warning text-warning" />
-                                  <span className="text-xs text-muted-foreground">
-                                    {vendor.stats?.avg_rating?.toFixed(1) || "N/A"}
-                                  </span>
-                                </div>
-                                {vendor.vendor_profile?.account_type && (
-                                  <Badge variant="outline" className="mt-1 text-xs">
-                                    {accountTypeLabels[vendor.vendor_profile.account_type as keyof typeof accountTypeLabels]}
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div>
-                              <p className="font-medium">
-                                {vendor.first_name} {vendor.last_name}
-                              </p>
-                              <div className="space-y-1 mt-1">
-                                <div className="flex items-center gap-2">
-                                  <Mail className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-sm text-muted-foreground">{vendor.email}</p>
-                                </div>
-                                {vendor.phone && (
-                                  <div className="flex items-center gap-2">
-                                    <Phone className="h-3 w-3 text-muted-foreground" />
-                                    <p className="text-sm text-muted-foreground">{vendor.phone}</p>
-                                  </div>
-                                )}
-                                <div className="flex items-center gap-2">
-                                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-xs text-muted-foreground">
-                                    Inscrit le {formatDate(vendor.created_at)}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <DollarSign className="w-3 h-3 text-success" />
-                                <span className="text-sm font-semibold text-success">
-                                  {formatCurrency(vendor.stats?.total_revenue || 0)}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <Package className="w-3 h-3 text-muted-foreground" />
-                                <span className="text-sm text-muted-foreground">
-                                  {vendor.stats?.total_products || 0} produits
-                                  {vendor.stats?.active_products && vendor.stats.active_products > 0 && (
-                                    <span className="text-success ml-1">
-                                      ({vendor.stats.active_products} actifs)
-                                    </span>
-                                  )}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <TrendingUp className="w-3 h-3 text-muted-foreground" />
-                                <span className="text-sm text-muted-foreground">
-                                  {vendor.stats?.total_sales || 0} ventes
-                                </span>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant="outline"
-                              className={kycStatusColors[kycStatus as keyof typeof kycStatusColors] || "bg-gray-100 text-gray-700 border-gray-300"}
-                            >
-                              {kycStatusLabels[kycStatus as keyof typeof kycStatusLabels] || kycStatus}
-                            </Badge>
-                            {vendor.is_seller_pending && (
-                              <p className="text-xs text-warning mt-1">⚠️ En attente d'activation</p>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant={vendor.is_active ? "default" : "secondary"}
-                              className={vendor.is_active
-                                ? "bg-success-light text-success hover:bg-success-light border-success"
-                                : "bg-muted text-muted-foreground hover:bg-muted"
-                              }
-                            >
-                              {vendor.is_active ? "Actif" : "Inactif"}
-                            </Badge>
-                            {!vendor.is_verified && (
-                              <p className="text-xs text-warning mt-1">⚠️ Email non vérifié</p>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-56">
-                                <DropdownMenuLabel>Actions pour {displayName}</DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                
-                                <DropdownMenuItem 
-                                  onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
-                                >
-                                  <Eye className="h-4 w-4 mr-2" />
-                                  Voir les détails
-                                </DropdownMenuItem>
-                                
-                                <DropdownMenuSeparator />
-                                
-                                {!vendor.is_active ? (
-                                  <DropdownMenuItem 
-                                    onClick={() => handleVendorAction('activate', vendor)}
-                                    className="text-success"
-                                  >
-                                    <CheckCircle className="h-4 w-4 mr-2" />
-                                    Activer le vendeur
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem 
-                                    onClick={() => handleVendorAction('deactivate', vendor)}
-                                    className="text-destructive"
-                                  >
-                                    <XCircle className="h-4 w-4 mr-2" />
-                                    Désactiver le vendeur
-                                  </DropdownMenuItem>
-                                )}
-                                
-                                {kycStatus === 'pending' && vendor.vendor_profile && (
-                                  <>
-                                    <DropdownMenuItem 
-                                      onClick={() => handleVendorAction('approve', vendor)}
-                                      className="text-success"
-                                    >
-                                      <Shield className="h-4 w-4 mr-2" />
-                                      Approuver KYC
-                                    </DropdownMenuItem>
-                                    
-                                    <DropdownMenuItem 
-                                      onClick={() => handleVendorAction('reject', vendor)}
-                                      className="text-destructive"
-                                    >
-                                      <XCircle className="h-4 w-4 mr-2" />
-                                      Rejeter KYC
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                                
-                                <DropdownMenuSeparator />
-                                
-                                <DropdownMenuItem 
-                                  onClick={() => navigate(`/admin/vendors/${vendor.id}/products`)}
-                                >
-                                  <Package className="h-4 w-4 mr-2" />
-                                  Voir les produits
-                                </DropdownMenuItem>
-                                
-                                <DropdownMenuItem 
-                                  onClick={() => navigate(`/admin/vendors/${vendor.id}/orders`)}
-                                >
-                                  <TrendingUp className="h-4 w-4 mr-2" />
-                                  Voir les commandes
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          
+          {/* Pagination */}
+          {vendors.length > 0 && (
+            <div className="flex items-center justify-between mt-6">
+              <div className="text-sm text-muted-foreground">
+                Affichage de {(page - 1) * pageSize + 1} à {Math.min(page * pageSize, totalCount)} sur {totalCount} vendeurs
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                  disabled={page === 1}
+                >
+                  Précédent
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={page === totalPages}
+                >
+                  Suivant
+                </Button>
+              </div>
             </div>
-            
-            {/* Pagination */}
-            {vendors.length > 0 && (
-              <div className="flex items-center justify-between mt-4">
-                <div className="text-sm text-muted-foreground">
-                  Affichage de {vendors.length} vendeur(s)
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" disabled>
-                    Précédent
-                  </Button>
-                  <div className="text-sm">Page 1</div>
-                  <Button variant="outline" size="sm" disabled>
-                    Suivant
-                  </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal d'approbation */}
+      <Dialog open={approveModal} onOpenChange={setApproveModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approuver le KYC</DialogTitle>
+            <DialogDescription>
+              Êtes-vous sûr de vouloir approuver le KYC de ce vendeur ?
+            </DialogDescription>
+          </DialogHeader>
+          {selectedVendor && (
+            <div className="space-y-4">
+              <div className="bg-muted p-4 rounded-md">
+                <div className="font-medium">{selectedVendor.first_name} {selectedVendor.last_name}</div>
+                <div className="text-sm text-muted-foreground">{selectedVendor.email}</div>
+                <div className="text-sm mt-2">
+                  Boutique : {selectedVendor.vendor_profile?.shop_name || "Non spécifiée"}
                 </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Dialog de confirmation pour les actions */}
-      <AlertDialog open={actionDialog.open} onOpenChange={(open) => setActionDialog(prev => ({ ...prev, open }))}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{actionDialog.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {actionDialog.description}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isProcessing}>Annuler</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={executeVendorAction}
-              disabled={isProcessing}
-              className={
-                actionDialog.type === 'deactivate' || actionDialog.type === 'reject'
-                  ? 'bg-red-600 hover:bg-red-700' 
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }
+              
+              <div className="text-sm">
+                <p>✅ Le vendeur pourra créer des annonces</p>
+                <p>✅ Le compte sera activé automatiquement</p>
+                <p>✅ Un email de confirmation sera envoyé</p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleApprove} 
+              disabled={processingAction}
+              className="gap-2"
             >
-              {isProcessing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Traitement...
-                </>
+              {processingAction ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                actionDialog.confirmText
+                <CheckCircle className="h-4 w-4" />
               )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              Confirmer l'approbation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de rejet */}
+      <Dialog open={rejectModal} onOpenChange={setRejectModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rejeter le KYC</DialogTitle>
+            <DialogDescription>
+              Indiquez la raison du rejet du KYC
+            </DialogDescription>
+          </DialogHeader>
+          {selectedVendor && (
+            <div className="space-y-4">
+              <div className="bg-muted p-4 rounded-md">
+                <div className="font-medium">{selectedVendor.first_name} {selectedVendor.last_name}</div>
+                <div className="text-sm text-muted-foreground">{selectedVendor.email}</div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="rejectReason">Raison du rejet *</Label>
+                <Textarea
+                  id="rejectReason"
+                  placeholder="Ex: Document d'identité illisible, adresse non valide, etc."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  rows={3}
+                />
+                <p className="text-sm text-muted-foreground">
+                  Cette raison sera communiquée au vendeur par email.
+                </p>
+              </div>
+              
+              <div className="text-sm text-amber-600">
+                <p>⚠️ Le vendeur ne pourra pas créer d'annonces</p>
+                <p>⚠️ Il devra soumettre à nouveau ses documents</p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectModal(false)}>
+              Annuler
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleReject} 
+              disabled={!rejectReason || processingAction}
+              className="gap-2"
+            >
+              {processingAction ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <XCircle className="h-4 w-4" />
+              )}
+              Confirmer le rejet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de visualisation */}
+      <Dialog open={viewVendorModal} onOpenChange={setViewVendorModal}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          {selectedVendor && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Store className="h-5 w-5" />
+                  {selectedVendor.vendor_profile?.shop_name}
+                </DialogTitle>
+                <DialogDescription>
+                  Détails du vendeur et documents KYC
+                </DialogDescription>
+              </DialogHeader>
+              
+              <Tabs defaultValue="info">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="info">Informations</TabsTrigger>
+                  <TabsTrigger value="kyc">Documents KYC</TabsTrigger>
+                  <TabsTrigger value="stats">Statistiques</TabsTrigger>
+                  <TabsTrigger value="history">Historique</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="info" className="space-y-4">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-sm">Identité</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Nom complet</p>
+                          <p>{selectedVendor.first_name} {selectedVendor.last_name}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Email</p>
+                          <p>{selectedVendor.email}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Téléphone</p>
+                          <p>{selectedVendor.phone || "Non renseigné"}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-sm">Boutique</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Nom de la boutique</p>
+                          <p>{selectedVendor.vendor_profile?.shop_name || "Non spécifié"}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Contact boutique</p>
+                          <p>{selectedVendor.vendor_profile?.contact_email || selectedVendor.email}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Type de compte</p>
+                          <p>{selectedVendor.vendor_profile?.account_type === 'individual' ? 'Individuel' : 'Entreprise'}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                  
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">Statuts</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-2">Statut compte</p>
+                          {getAccountStatusBadge(selectedVendor)}
+                        </div>
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-2">Statut KYC</p>
+                          {getStatusBadge(selectedVendor)}
+                        </div>
+                        <div className="text-center">
+                          <p className="text-sm text-muted-foreground mb-2">Inscription</p>
+                          <p>{formatDate(selectedVendor.created_at)}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+                
+                <TabsContent value="kyc">
+  <Card>
+    <CardHeader>
+      <CardTitle className="text-sm flex items-center gap-2">
+        <Shield className="h-4 w-4" />
+        Documents KYC
+      </CardTitle>
+    </CardHeader>
+
+    <CardContent className="space-y-6">
+      {loadingKyc ? (
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : !kycDetails ? (
+        <div className="text-center py-8">
+          <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+          <p className="text-muted-foreground">Aucun document KYC soumis</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Le vendeur n'a pas encore soumis ses documents.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Statut */}
+          <div className="flex items-center justify-between p-3 rounded-md bg-muted">
+            <div className="flex items-center gap-2">
+              {kycDetails.status === "approved" && <CheckCircle className="h-5 w-5 text-green-600" />}
+              {kycDetails.status === "pending" && <AlertCircle className="h-5 w-5 text-yellow-600" />}
+              {kycDetails.status === "rejected" && <XCircle className="h-5 w-5 text-red-600" />}
+              <span className="font-medium capitalize">
+                {kycDetails.status === "approved" ? "Approuvé" : 
+                 kycDetails.status === "rejected" ? "Rejeté" : "En attente"}
+              </span>
+            </div>
+            <Badge variant={
+              kycDetails.status === "approved" ? "default" :
+              kycDetails.status === "rejected" ? "destructive" : "secondary"
+            }>
+              {kycDetails.status === "approved" ? "✅ Validé" :
+               kycDetails.status === "rejected" ? "❌ Rejeté" : "⏳ En attente"}
+            </Badge>
+          </div>
+
+          {/* Infos identité */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Informations d'identité</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              <div>
+                <p className="text-sm text-muted-foreground">Nom vendeur</p>
+                <p>{kycDetails.vendor_name || "Non spécifié"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Email</p>
+                <p>{kycDetails.vendor_email}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Boutique</p>
+                <p>{kycDetails.shop_name || "Non spécifié"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Type de pièce</p>
+                <p>{kycDetails.id_type || "Non spécifié"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Numéro de pièce</p>
+                <p>{kycDetails.id_number || "Non spécifié"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Soumis le</p>
+                <p>{kycDetails.submitted_at ? formatDate(kycDetails.submitted_at) : "Non soumis"}</p>
+              </div>
+              {kycDetails.confidence_score > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground">Score KYC</p>
+                  <p className="font-medium">{kycDetails.confidence_score}%</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Images */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Documents fournis</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-6 md:grid-cols-2">
+              
+              {kycDetails.id_front_image && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Carte d'identité (Recto)</p>
+                  <a 
+                    href={`http://localhost:8000${kycDetails.id_front_image}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <img
+                      src={`http://localhost:8000${kycDetails.id_front_image}`}
+                      alt="ID Front"
+                      className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = 'https://placehold.co/400x300?text=Image+non+disponible';
+                      }}
+                    />
+                  </a>
+                </div>
+              )}
+
+              {kycDetails.id_back_image && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Carte d'identité (Verso)</p>
+                  <a 
+                    href={`http://localhost:8000${kycDetails.id_back_image}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <img
+                      src={`http://localhost:8000${kycDetails.id_back_image}`}
+                      alt="ID Back"
+                      className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = 'https://placehold.co/400x300?text=Image+non+disponible';
+                      }}
+                    />
+                  </a>
+                </div>
+              )}
+
+              {kycDetails.selfie_with_id && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Selfie avec pièce</p>
+                  <a 
+                    href={`http://localhost:8000${kycDetails.selfie_with_id}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <img
+                      src={`http://localhost:8000${kycDetails.selfie_with_id}`}
+                      alt="Selfie ID"
+                      className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = 'https://placehold.co/400x300?text=Image+non+disponible';
+                      }}
+                    />
+                  </a>
+                </div>
+              )}
+
+              {kycDetails.proof_of_address && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Justificatif de domicile</p>
+                  <a 
+                    href={`http://localhost:8000${kycDetails.proof_of_address}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <img
+                      src={`http://localhost:8000${kycDetails.proof_of_address}`}
+                      alt="Proof Address"
+                      className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = 'https://placehold.co/400x300?text=Image+non+disponible';
+                      }}
+                    />
+                  </a>
+                </div>
+              )}
+
+              {kycDetails.business_registration && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Registre de commerce</p>
+                  <a 
+                    href={`http://localhost:8000${kycDetails.business_registration}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="block"
+                  >
+                    <img
+                      src={`http://localhost:8000${kycDetails.business_registration}`}
+                      alt="Business Registration"
+                      className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.onerror = null;
+                        target.src = 'https://placehold.co/400x300?text=Image+non+disponible';
+                      }}
+                    />
+                  </a>
+                </div>
+              )}
+
+              {/* Message si aucun document */}
+              {!kycDetails.id_front_image && 
+               !kycDetails.id_back_image && 
+               !kycDetails.selfie_with_id && 
+               !kycDetails.proof_of_address && 
+               !kycDetails.business_registration && (
+                <div className="col-span-2 text-center py-8">
+                  <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <p className="text-muted-foreground">Aucun document soumis</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Rejet */}
+          {kycDetails.status === "rejected" && kycDetails.rejection_reason && (
+            <Card className="border-red-200 bg-red-50">
+              <CardHeader>
+                <CardTitle className="text-sm text-red-700">Raison du rejet</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-red-700">{kycDetails.rejection_reason}</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Actions admin */}
+          {kycDetails.status === "pending" && (
+            <div className="flex gap-3 pt-4">
+              <Button
+                onClick={() => {
+                  setViewVendorModal(false);
+                  setApproveModal(true);
+                }}
+                className="flex-1 gap-2"
+              >
+                <CheckCircle className="h-4 w-4" />
+                Approuver
+              </Button>
+
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setViewVendorModal(false);
+                  setRejectModal(true);
+                }}
+                className="flex-1 gap-2"
+              >
+                <XCircle className="h-4 w-4" />
+                Rejeter
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </CardContent>
+  </Card>
+</TabsContent>
+
+                
+                <TabsContent value="stats">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">Statistiques du vendeur</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <div className="text-center p-4 border rounded-md">
+                          <p className="text-2xl font-bold">
+                            {selectedVendor.stats?.total_products || 0}
+                          </p>
+                          <p className="text-sm text-muted-foreground">Produits</p>
+                        </div>
+                        <div className="text-center p-4 border rounded-md">
+                          <p className="text-2xl font-bold">
+                            {selectedVendor.stats?.total_sales || 0}
+                          </p>
+                          <p className="text-sm text-muted-foreground">Ventes</p>
+                        </div>
+                        <div className="text-center p-4 border rounded-md">
+                          <p className="text-2xl font-bold">
+                            {(selectedVendor.stats?.avg_rating || 0).toFixed(1)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">Note moyenne</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+              
+              <DialogFooter>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setViewVendorModal(false)}
+                >
+                  Fermer
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

@@ -17,12 +17,13 @@ import Finances from "./pages/admin/Finances";
 import Orders from "./pages/admin/Orders";
 import Moderation from "./pages/admin/Moderation";
 import Events from "./pages/admin/Events";
-import Notifications from "./pages/admin/Notifications";
+//import NotificationsPage from "./pages/admin/NotificationsPage";
 import Security from "./pages/admin/Security";
 import Categories from "./pages/admin/Categories";
 import Transactions from "./pages/admin/Transactions";
 import {GeographyPage} from "./pages/admin/GeographyPage";
 import { ReviewsPage } from "./pages/admin/ReviewsPage";
+import NotificationsPage from "./pages/admin/NotificationsPage";
 
 const queryClient = new QueryClient();
 
@@ -121,7 +122,7 @@ const App = () => (
           <Route path="/admin/notifications" element={
             <AdminRoute>
               <AdminLayout>
-                <Notifications />
+                <NotificationsPage />
               </AdminLayout>
             </AdminRoute>
           } />

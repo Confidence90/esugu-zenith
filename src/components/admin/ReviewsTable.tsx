@@ -75,6 +75,35 @@ export function ReviewsTable({
     });
   };
 
+  const getUserDetails = (review: Review) => {
+    const isReviewerObject = typeof review.reviewer === 'object';
+    const isReviewedObject = typeof review.reviewed === 'object';
+    return {
+      reviewer: {
+        first_name: isReviewerObject 
+          ? (review.reviewer as any).first_name 
+          : review.reviewer_details?.first_name || 'Utilisateur',
+        last_name: isReviewerObject 
+          ? (review.reviewer as any).last_name 
+          : review.reviewer_details?.last_name || `#${review.reviewer}`,
+        email: isReviewerObject 
+          ? (review.reviewer as any).email 
+          : review.reviewer_details?.email || 'Email non disponible'
+      },
+      reviewed: {
+        first_name: isReviewedObject 
+          ? (review.reviewed as any).first_name 
+          : review.reviewed_details?.first_name || 'Utilisateur',
+        last_name: isReviewedObject 
+          ? (review.reviewed as any).last_name 
+          : review.reviewed_details?.last_name || `#${review.reviewed}`,
+        email: isReviewedObject 
+          ? (review.reviewed as any).email 
+          : review.reviewed_details?.email || 'Email non disponible'
+      }
+    };
+  };
+
   const handleModerationConfirm = () => {
     onModerate(moderationDialog.reviewId, moderationDialog.action, moderationReason);
     setModerationDialog({ open: false, reviewId: 0, action: 'hide' });
@@ -104,7 +133,9 @@ export function ReviewsTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {reviews.map((review) => (
+            {reviews.map((review) => {
+              const users = getUserDetails(review);
+              return (
               <TableRow 
                 key={review.id} 
                 className={cn(review.is_hidden && 'opacity-50 bg-muted/30')}
@@ -117,21 +148,21 @@ export function ReviewsTable({
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-medium">
-                      {review.reviewer.first_name} {review.reviewer.last_name}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {review.reviewer.email}
-                    </span>
+                      <span className="font-medium">
+                        {users.reviewer.first_name} {users.reviewer.last_name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {users.reviewer.email}
+                      </span>
                   </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
                     <span className="font-medium">
-                      {review.reviewed.first_name} {review.reviewed.last_name}
+                      {users.reviewed.first_name} {users.reviewed.last_name}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {review.reviewed.email}
+                      {users.reviewed.email}
                     </span>
                   </div>
                 </TableCell>
@@ -235,7 +266,8 @@ export function ReviewsTable({
                   </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+            );
+    })}
           </TableBody>
         </Table>
       </div>

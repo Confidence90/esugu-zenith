@@ -228,7 +228,7 @@ export const vendorApi = {
         throw new Error('Utilisateur non authentifié - Veuillez vous reconnecter');
       }
 
-      const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/approve-kyc/`;
+      const url = `${API_BASE_URL}/users/admin/kyc/${vendorId}/approve/`;
       
       const response = await fetch(url, {
         method: 'POST',
@@ -256,7 +256,7 @@ export const vendorApi = {
         throw new Error('Utilisateur non authentifié - Veuillez vous reconnecter');
       }
 
-      const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/reject-kyc/`;
+      const url = `${API_BASE_URL}/users/vendors/kyc/${vendorId}/reject/`;
       
       const response = await fetch(url, {
         method: 'POST',
@@ -301,6 +301,155 @@ export const vendorApi = {
       return await response.json();
     } catch (error) {
       console.error('❌ Error in getVendorDetails:', error);
+      throw error;
+    }
+  },
+   async getVendorKYCList(params?: {
+    kyc_status?: string;
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }): Promise<any> {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error('Utilisateur non authentifié');
+      }
+
+      const queryParams = new URLSearchParams();
+      
+      if (params?.kyc_status) queryParams.append('kyc_status', params.kyc_status);
+      if (params?.search) queryParams.append('search', params.search);
+      if (params?.page) queryParams.append('page', params.page.toString());
+      if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
+      
+      const queryString = queryParams.toString();
+      const url = `${API_BASE_URL}/users/admin/kyc/${queryString ? `?${queryString}` : ''}`;
+      
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Error in getVendorKYCList:', error);
+      throw error;
+    }
+  },
+
+  async getVendorKYCDetails(vendorId: number): Promise<any> {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error('Utilisateur non authentifié');
+      }
+
+      const url = `${API_BASE_URL}/users/admin/vendors/kyc/`;
+      
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Error in getVendorKYCDetails:', error);
+      throw error;
+    }
+  },
+
+  async getKYCStats(): Promise<any> {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error('Utilisateur non authentifié');
+      }
+
+      const url = `${API_BASE_URL}/users/admin/kyc/stats/`;
+      
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Error in getKYCStats:', error);
+      throw error;
+    }
+  },
+
+  async approveKYC(vendorId: number): Promise<any> {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error('Utilisateur non authentifié');
+      }
+
+      const url = `${API_BASE_URL}/users/admin/kyc/${vendorId}/approve/`;
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Error in approveKYC:', error);
+      throw error;
+    }
+  },
+
+  async rejectKYC(vendorId: number, reason: string): Promise<any> {
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error('Utilisateur non authentifié');
+      }
+
+      const url = `${API_BASE_URL}/users/admin/kyc/${vendorId}/reject/`;
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason }),
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Error in rejectKYC:', error);
       throw error;
     }
   },
