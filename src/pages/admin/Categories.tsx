@@ -162,7 +162,7 @@ export default function Categories() {
   if (!bulkAction) return;
 
   try {
-    let updateData: any = {};
+    const updateData: any = {};
     
     switch (bulkAction) {
       case 'move':

@@ -344,7 +344,7 @@ export default function Orders() {
 
   const handleBulkAction = async () => {
     try {
-      let updateData: any = {};
+      const updateData: any = {};
       
       switch (bulkAction) {
         case 'confirm':
