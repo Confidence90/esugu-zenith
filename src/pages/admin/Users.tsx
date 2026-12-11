@@ -1,47 +1,10 @@
 // src/components/admin/Users.tsx - VERSION COMPLÈTE CORRIGÉE
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-  Search, 
-  Filter, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Calendar,
-  Shield,
-  UserCheck,
-  UserX,
-  MoreHorizontal,
-  RefreshCw,
-  Download,
-  Loader2,
-  AlertCircle,
-  Store,
-  CheckCircle,
-  XCircle,
-  Package,
-  DollarSign,
-  Star
-} from "lucide-react";
+import { Calendar, Shield, UserCheck, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,22 +13,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import StatCard from "@/components/admin/StatCard";
 import { usersApi } from "@/services/usersApi";
-import type { User, UsersResponse, Stats } from "@/types/users";
+import type { User, Stats } from "@/types/users";
 
 
+import UsersHeader from '@/components/admin/users/UsersHeader';
+import VendorsTabContent from '@/components/admin/users/VendorsTabContent';
+import UsersTabContent from '@/components/admin/users/UsersTabContent';
+import UserActionDialog from '@/components/admin/users/UserActionDialog';
 const roleColors = {
   buyer: "bg-primary-light text-primary border-primary",
   seller: "bg-success-light text-success border-success",
@@ -685,54 +642,14 @@ export default function Users() {
     <>
       <div className="space-y-6 animate-in fade-in duration-500">
         {/* Header avec onglets */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground mb-2">
-                {showVendorsTab ? 'Gestion des vendeurs' : 'Gestion des utilisateurs'}
-              </h1>
-              <p className="text-muted-foreground">
-                {showVendorsTab 
-                  ? `${users.filter(u => u.role === 'seller' || u.is_seller).length} vendeur(s) sur la plateforme`
-                  : `${users.length} utilisateur(s) sur la plateforme`
-                }
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button 
-                variant="outline" 
-                size="icon"
-                onClick={debugFilter}
-                title="Déboguer les filtres"
-              >
-                🐛
-              </Button>
-              <Button variant="outline" className="gap-2">
-                <Download className="w-4 h-4" />
-                Exporter
-              </Button>
-            </div>
-          </div>
-
-          {/* Onglets */}
-          <div className="flex border-b">
-            <button
-              className={`px-4 py-2 font-medium ${!showVendorsTab ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-foreground'}`}
-              onClick={() => setShowVendorsTab(false)}
-            >
-              👥 Tous les utilisateurs
-            </button>
-            <button
-              className={`px-4 py-2 font-medium ${showVendorsTab ? 'border-b-2 border-primary text-primary' : 'text-muted-foreground hover:text-foreground'}`}
-              onClick={() => {
-                setShowVendorsTab(true);
-                loadVendors();
-              }}
-            >
-              🛒 Vendeurs {vendorsStats && `(${vendorsStats.total_vendors})`}
-            </button>
-          </div>
-        </div>
+        <UsersHeader
+          debugFilter={debugFilter}
+          loadVendors={loadVendors}
+          setShowVendorsTab={setShowVendorsTab}
+          showVendorsTab={showVendorsTab}
+          users={users}
+          vendorsStats={vendorsStats}
+        />
 
         {/* Stats spécifiques aux vendeurs si on est sur l'onglet vendeurs */}
         {showVendorsTab && vendorsStats && (
@@ -857,577 +774,56 @@ export default function Users() {
         <Card className="shadow-md">
           <CardContent className="p-6">
             {showVendorsTab ? (
-              <>
-                {/* Toolbar spécifique aux vendeurs */}
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      placeholder="Rechercher par boutique, nom, email..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                  
-                  <Select value={kycFilter} onValueChange={setKycFilter}>
-                    <SelectTrigger className="w-[180px]">
-                      <Filter className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="Statut KYC" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tous les statuts</SelectItem>
-                      <SelectItem value="pending">⏳ En attente</SelectItem>
-                      <SelectItem value="approved">✅ Approuvé</SelectItem>
-                      <SelectItem value="rejected">❌ Rejeté</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Button 
-                    variant="outline" 
-                    size="icon"
-                    onClick={loadVendors}
-                    disabled={vendorsLoading}
-                  >
-                    <RefreshCw className={`h-4 w-4 ${vendorsLoading ? 'animate-spin' : ''}`} />
-                  </Button>
-
-                  <Button 
-                    variant="outline" 
-                    size="icon"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setKycFilter("all");
-                    }}
-                    title="Réinitialiser les filtres"
-                  >
-                    <Filter className="h-4 w-4 rotate-90" />
-                  </Button>
-                </div>
-
-                {/* Table des vendeurs */}
-                <div className="rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Boutique</TableHead>
-                        <TableHead>Propriétaire</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Statut KYC</TableHead>
-                        <TableHead>Statut compte</TableHead>
-                        <TableHead>Produits/Ventes</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {vendorUsers.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                            <div className="py-8">
-                              <div className="text-4xl mb-4">🛒</div>
-                              <h3 className="text-lg font-semibold mb-2">Aucun vendeur</h3>
-                              <p>Aucun vendeur ne correspond aux critères de recherche.</p>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        vendorUsers.map((user) => (
-                          <TableRow key={user.id} className="hover:bg-muted/50">
-                            <TableCell>
-                              <div>
-                                <p className="font-medium">
-                                  {user.vendor_profile?.shop_name || "Sans nom"}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {user.vendor_profile?.account_type === 'individual' ? 'Particulier' : 'Entreprise'}
-                                </p>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div>
-                                <p className="font-medium">
-                                  {user.first_name} {user.last_name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  @{user.username}
-                                </p>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <Mail className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-sm">{user.email}</p>
-                                </div>
-                                {user.vendor_profile?.contact_phone && (
-                                  <div className="flex items-center gap-2">
-                                    <Phone className="h-3 w-3 text-muted-foreground" />
-                                    <p className="text-sm">{user.vendor_profile.contact_phone}</p>
-                                  </div>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge 
-                                variant="outline" 
-                                className={`${
-                                  vendorStatusColors[
-                                    user.vendor_profile?.status as keyof typeof vendorStatusColors
-                                  ] || "bg-gray-100 text-gray-700 border-gray-300"
-                                } font-medium`}
-                              >
-                                {vendorStatusLabels[
-                                  user.vendor_profile?.status as keyof typeof vendorStatusLabels
-                                ] || "Non défini"}
-                              </Badge>
-                              {user.is_seller_pending && (
-                                <p className="text-xs text-amber-600 mt-1">
-                                  ⚠️ En attente d'activation
-                                </p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Badge 
-                                variant={user.is_active ? "default" : "secondary"}
-                                className={`${
-                                  user.is_active 
-                                    ? "bg-green-100 text-green-800 hover:bg-green-100 border-green-200" 
-                                    : "bg-gray-100 text-gray-600 hover:bg-gray-100 border-gray-200"
-                                } font-medium`}
-                              >
-                                {user.is_active ? "✅ Actif" : "❌ Inactif"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="text-sm">
-                                <p className="font-medium">
-                                  {user.vendor_profile?.stats?.total_products || 0} produits
-                                </p>
-                                <p className="text-muted-foreground">
-                                  {user.vendor_profile?.stats?.total_sales || 0} ventes
-                                </p>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-64">
-                                  <DropdownMenuLabel>Actions pour {user.vendor_profile?.shop_name || user.email}</DropdownMenuLabel>
-                                  <DropdownMenuSeparator />
-                                  
-                                  {/* Actions KYC */}
-                                  {user.vendor_profile?.status !== 'approved' && (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleApproveVendor(user.id)}
-                                      className="text-green-600"
-                                    >
-                                      <CheckCircle className="h-4 w-4 mr-2" />
-                                      ✅ Approuver le KYC
-                                    </DropdownMenuItem>
-                                  )}
-                                  
-                                  {user.vendor_profile?.status !== 'rejected' && (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleRejectVendor(user.id)}
-                                      className="text-red-600"
-                                    >
-                                      <XCircle className="h-4 w-4 mr-2" />
-                                      ❌ Rejeter le KYC
-                                    </DropdownMenuItem>
-                                  )}
-                                  
-                                  <DropdownMenuSeparator />
-                                  
-                                  {/* Activation/désactivation */}
-                                  {user.is_active ? (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleToggleVendorStatus(user.id, false)}
-                                      className="text-amber-600"
-                                    >
-                                      <UserX className="h-4 w-4 mr-2" />
-                                      🚫 Désactiver le vendeur
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleToggleVendorStatus(user.id, true)}
-                                      className="text-green-600"
-                                    >
-                                      <UserCheck className="h-4 w-4 mr-2" />
-                                      ✅ Activer le vendeur
-                                    </DropdownMenuItem>
-                                  )}
-                                  
-                                  <DropdownMenuSeparator />
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => navigate(`/admin/vendors/${user.id}/details`)}
-                                  >
-                                    <Store className="h-4 w-4 mr-2" />
-                                    📊 Voir les statistiques
-                                  </DropdownMenuItem>
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => navigate(`/admin/users/${user.id}/edit`)}
-                                  >
-                                    ✏️ Modifier le profil
-                                  </DropdownMenuItem>
-                                  
-                                  <DropdownMenuSeparator />
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => handleAdminAction('reinitialiser_mot_de_passe', [user.id])}
-                                  >
-                                    <RefreshCw className="h-4 w-4 mr-2" />
-                                    🔁 Réinitialiser le mot de passe
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+              <VendorsTabContent
+                handleAdminAction={handleAdminAction}
+                handleApproveVendor={handleApproveVendor}
+                handleRejectVendor={handleRejectVendor}
+                handleToggleVendorStatus={handleToggleVendorStatus}
+                kycFilter={kycFilter}
+                loadVendors={loadVendors}
+                navigate={navigate}
+                searchQuery={searchQuery}
+                setKycFilter={setKycFilter}
+                setSearchQuery={setSearchQuery}
+                vendorStatusColors={vendorStatusColors}
+                vendorStatusLabels={vendorStatusLabels}
+                vendorUsers={vendorUsers}
+                vendorsLoading={vendorsLoading}
+              />
             ) : (
-              <>
-                {/* Toolbar pour tous les utilisateurs */}
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      placeholder="Rechercher par email, nom, téléphone..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                  
-                  <Select value={roleFilter} onValueChange={setRoleFilter}>
-                    <SelectTrigger className="w-[180px]">
-                      <Filter className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="Tous les rôles" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tous les rôles</SelectItem>
-                      <SelectItem value="buyer">Acheteurs</SelectItem>
-                      <SelectItem value="seller">Vendeurs</SelectItem>
-                      <SelectItem value="admin">Administrateurs</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-[180px]">
-                      <SelectValue placeholder="Tous les statuts" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Tous les statuts</SelectItem>
-                      <SelectItem value="active">Actifs</SelectItem>
-                      <SelectItem value="inactive">Inactifs</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Button 
-                    variant="outline" 
-                    size="icon"
-                    onClick={loadUsers}
-                    disabled={loading}
-                  >
-                    <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                  </Button>
-
-                  <Button 
-                    variant="outline" 
-                    size="icon"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setRoleFilter("all");
-                      setStatusFilter("all");
-                      setSelectedUsers(new Set());
-                    }}
-                    title="Réinitialiser les filtres"
-                  >
-                    <Filter className="h-4 w-4 rotate-90" />
-                  </Button>
-                </div>
-
-                {/* Affichage des compteurs */}
-                <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-                  <div className="px-3 py-1 bg-gray-100 rounded-full">
-                    Total: <strong>{users.length}</strong> utilisateurs
-                  </div>
-                  <div className={`px-3 py-1 rounded-full ${filteredUsers.length > 0 ? 'bg-blue-100 text-blue-800' : 'bg-gray-100'}`}>
-                    Filtrés: <strong>{filteredUsers.length}</strong> utilisateurs
-                  </div>
-                  {selectedUsers.size > 0 && (
-                    <div className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full">
-                      ✅ Sélectionnés: <strong>{selectedUsers.size}</strong>
-                    </div>
-                  )}
-                  {searchQuery && (
-                    <div className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full">
-                      🔍 "{searchQuery}"
-                    </div>
-                  )}
-                  {roleFilter !== "all" && (
-                    <div className="px-3 py-1 bg-green-50 text-green-700 rounded-full">
-                      👤 {roleLabels[roleFilter as keyof typeof roleLabels] || roleFilter}
-                    </div>
-                  )}
-                  {statusFilter !== "all" && (
-                    <div className="px-3 py-1 bg-purple-50 text-purple-700 rounded-full">
-                      {statusFilter === "active" ? "✅ Actifs" : "❌ Inactifs"}
-                    </div>
-                  )}
-                </div>
-
-                {/* Table des utilisateurs */}
-                <div className="rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">
-                          <div className="flex items-center">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 rounded border-gray-300"
-                              checked={filteredUsers.length > 0 && selectedUsers.size === filteredUsers.length}
-                              onChange={(e) => handleSelectAll(e.target.checked)}
-                            />
-                          </div>
-                        </TableHead>
-                        <TableHead>Utilisateur</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Rôle</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead>Inscription</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredUsers.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                            {users.length === 0 ? (
-                              <div className="py-8">
-                                <div className="text-4xl mb-4">👥</div>
-                                <h3 className="text-lg font-semibold mb-2">Aucun utilisateur</h3>
-                                <p>Aucun utilisateur n'est inscrit sur la plateforme.</p>
-                              </div>
-                            ) : (
-                              <div className="py-8">
-                                <div className="text-4xl mb-4">🔍</div>
-                                <h3 className="text-lg font-semibold mb-2">Aucun résultat</h3>
-                                <p>Aucun utilisateur ne correspond aux critères de recherche.</p>
-                                <Button 
-                                  variant="outline" 
-                                  className="mt-4"
-                                  onClick={() => {
-                                    setSearchQuery("");
-                                    setRoleFilter("all");
-                                    setStatusFilter("all");
-                                    setSelectedUsers(new Set());
-                                  }}
-                                >
-                                  Réinitialiser les filtres
-                                </Button>
-                              </div>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        filteredUsers.map((user) => (
-                          <TableRow key={user.id} className="hover:bg-muted/50">
-                            <TableCell>
-                              <div className="flex items-center">
-                                <input
-                                  type="checkbox"
-                                  className="h-4 w-4 rounded border-gray-300"
-                                  checked={selectedUsers.has(user.id)}
-                                  onChange={(e) => handleSelectUser(user.id, e.target.checked)}
-                                />
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div>
-                                <p className="font-medium">
-                                  {user.first_name} {user.last_name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  @{user.username}
-                                </p>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <Mail className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-sm">{user.email}</p>
-                                </div>
-                                {user.phone && (
-                                  <div className="flex items-center gap-2">
-                                    <Phone className="h-3 w-3 text-muted-foreground" />
-                                    <p className="text-sm">{user.phone}</p>
-                                  </div>
-                                )}
-                                {user.location && (
-                                  <div className="flex items-center gap-2">
-                                    <MapPin className="h-3 w-3 text-muted-foreground" />
-                                    <p className="text-sm">{user.location}</p>
-                                  </div>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge 
-                                variant="outline" 
-                                className={`${roleColors[user.role as keyof typeof roleColors] || "bg-gray-100 text-gray-700 border-gray-300"} font-medium`}
-                              >
-                                {roleLabels[user.role as keyof typeof roleLabels] || user.role}
-                              </Badge>
-                              {user.is_seller && (
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  {user.is_seller_pending ? "⏳ En attente" : "✅ Actif"}
-                                </p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col gap-1">
-                                <Badge 
-                                  variant={user.is_active ? "default" : "secondary"}
-                                  className={`${user.is_active 
-                                    ? "bg-green-100 text-green-800 hover:bg-green-100 border-green-200" 
-                                    : "bg-gray-100 text-gray-600 hover:bg-gray-100 border-gray-200"} font-medium`}
-                                >
-                                  {user.is_active ? "✅ Actif" : "❌ Inactif"}
-                                </Badge>
-                                {!user.is_verified && (
-                                  <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
-                                    ⚠️ Non vérifié
-                                  </Badge>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="text-sm">
-                                <p className="font-medium">{user.created_at ? formatDate(user.created_at) : "N/A"}</p>
-                                {user.last_login && (
-                                  <p className="text-muted-foreground">
-                                    Connexion: {formatDate(user.last_login)}
-                                  </p>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56">
-                                  <DropdownMenuLabel>Actions pour {user.email}</DropdownMenuLabel>
-                                  <DropdownMenuSeparator />
-                                  
-                                  {!user.is_active ? (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleAdminAction('activer_utilisateurs', [user.id])}
-                                      className="text-green-600"
-                                    >
-                                      <UserCheck className="h-4 w-4 mr-2" />
-                                      ✅ Activer le compte
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem 
-                                      onClick={() => handleAdminAction('desactiver_utilisateurs', [user.id])}
-                                      className="text-red-600"
-                                    >
-                                      <UserX className="h-4 w-4 mr-2" />
-                                      🚫 Désactiver le compte
-                                    </DropdownMenuItem>
-                                  )}
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => handleAdminAction('reinitialiser_mot_de_passe', [user.id])}
-                                  >
-                                    <RefreshCw className="h-4 w-4 mr-2" />
-                                    🔁 Réinitialiser le mot de passe
-                                  </DropdownMenuItem>
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => handleAdminAction('demander_reinitialisation', [user.id])}
-                                  >
-                                    <Mail className="h-4 w-4 mr-2" />
-                                    🔐 Envoyer code par email
-                                  </DropdownMenuItem>
-                                  
-                                  <DropdownMenuSeparator />
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => navigate(`/admin/users/${user.id}/edit`)}
-                                  >
-                                    ✏️ Modifier le profil
-                                  </DropdownMenuItem>
-                                  
-                                  <DropdownMenuSeparator />
-                                  
-                                  <DropdownMenuItem 
-                                    onClick={() => setSelectedUsers(new Set([user.id]))}
-                                  >
-                                    📝 Sélectionner pour actions groupées
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+              <UsersTabContent
+                filteredUsers={filteredUsers}
+                formatDate={formatDate}
+                handleAdminAction={handleAdminAction}
+                handleSelectAll={handleSelectAll}
+                handleSelectUser={handleSelectUser}
+                loadUsers={loadUsers}
+                loading={loading}
+                navigate={navigate}
+                roleColors={roleColors}
+                roleFilter={roleFilter}
+                roleLabels={roleLabels}
+                searchQuery={searchQuery}
+                selectedUsers={selectedUsers}
+                setRoleFilter={setRoleFilter}
+                setSearchQuery={setSearchQuery}
+                setSelectedUsers={setSelectedUsers}
+                setStatusFilter={setStatusFilter}
+                statusFilter={statusFilter}
+                users={users}
+              />
             )}
           </CardContent>
         </Card>
       </div>
 
       {/* Dialog de confirmation pour les actions */}
-      <AlertDialog open={actionDialog.open} onOpenChange={(open) => setActionDialog(prev => ({ ...prev, open }))}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{actionDialog.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {actionDialog.description}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isProcessing}>Annuler</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={executeAdminAction}
-              disabled={isProcessing}
-              className={
-                actionDialog.action.includes('desactiver') 
-                  ? 'bg-red-600 hover:bg-red-700' 
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }
-            >
-              {isProcessing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Traitement...
-                </>
-              ) : (
-                actionDialog.confirmText
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UserActionDialog
+        actionDialog={actionDialog}
+        executeAdminAction={executeAdminAction}
+        isProcessing={isProcessing}
+        setActionDialog={setActionDialog}
+      />
     </>
   );
 }
