@@ -98,11 +98,11 @@ export function ReviewDetailModal({ review, open, onOpenChange }: ReviewDetailMo
               </h4>
               <div className="p-3 rounded-lg bg-muted/50">
                 <p className="font-medium">
-                  {review.reviewer.first_name} {review.reviewer.last_name}
+                  {review.reviewer_details?.first_name} {review.reviewer_details?.last_name}
                 </p>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <Mail className="h-3 w-3" />
-                  {review.reviewer.email}
+                  {review.reviewer_details?.email}
                 </p>
               </div>
             </div>
@@ -114,11 +114,11 @@ export function ReviewDetailModal({ review, open, onOpenChange }: ReviewDetailMo
               </h4>
               <div className="p-3 rounded-lg bg-muted/50">
                 <p className="font-medium">
-                  {review.reviewed.first_name} {review.reviewed.last_name}
+                  {review.reviewed_details?.first_name} {review.reviewed_details?.last_name}
                 </p>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <Mail className="h-3 w-3" />
-                  {review.reviewed.email}
+                  {review.reviewed_details?.email}
                 </p>
               </div>
             </div>
