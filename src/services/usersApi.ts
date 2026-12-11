@@ -230,7 +230,7 @@ export const usersApi = {
     const token = getAuthToken();
     if (!token) throw new Error('Non authentifié');
 
-    const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/reject-kyc/`;
+    const url = `${API_BASE_URL}/users/admin/kyc/${vendorId}/reject/`;
     
     const response = await fetch(url, {
       method: 'POST',
