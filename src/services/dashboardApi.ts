@@ -1,5 +1,5 @@
+import { API_BASE_URL } from '@/config/api';
 // src/services/dashboardApi.ts - VERSION COMPLÈTE CORRIGÉE
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Utiliser le token admin
 const getAuthToken = (): string | null => {

@@ -5,6 +5,7 @@ import type {
   OrderStats, 
   FilterParams
 } from '@/types/orders';
+import { API_BASE_URL } from '@/config/api';
 
 interface BulkUpdateData {
   status?: string;
@@ -12,7 +13,6 @@ interface BulkUpdateData {
   action?: string;
 }
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fonction pour récupérer le token
 const getAuthToken = (): string | null => {

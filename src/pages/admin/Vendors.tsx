@@ -68,6 +68,7 @@ import { usersApi } from "@/services/usersApi";
 import { vendorApi } from "@/services/vendorApi";
 import type { User } from "@/types/users";
 import type { Vendor, VendorsResponse } from "@/types/vendor";
+import { mediaUrl } from '@/config/api';
 
 export default function Vendors() {
   const { toast } = useToast();
@@ -939,13 +940,13 @@ const handleViewVendor = async (vendor: Vendor) => {
                 <div>
                   <p className="text-sm font-medium mb-2">Carte d'identité (Recto)</p>
                   <a 
-                    href={`http://localhost:8000${kycDetails.id_front_image}`} 
+                    href={mediaUrl(kycDetails.id_front_image)} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="block"
                   >
                     <img
-                      src={`http://localhost:8000${kycDetails.id_front_image}`}
+                      src={mediaUrl(kycDetails.id_front_image)}
                       alt="ID Front"
                       className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
                       onError={(e) => {
@@ -962,13 +963,13 @@ const handleViewVendor = async (vendor: Vendor) => {
                 <div>
                   <p className="text-sm font-medium mb-2">Carte d'identité (Verso)</p>
                   <a 
-                    href={`http://localhost:8000${kycDetails.id_back_image}`} 
+                    href={mediaUrl(kycDetails.id_back_image)} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="block"
                   >
                     <img
-                      src={`http://localhost:8000${kycDetails.id_back_image}`}
+                      src={mediaUrl(kycDetails.id_back_image)}
                       alt="ID Back"
                       className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
                       onError={(e) => {
@@ -985,13 +986,13 @@ const handleViewVendor = async (vendor: Vendor) => {
                 <div>
                   <p className="text-sm font-medium mb-2">Selfie avec pièce</p>
                   <a 
-                    href={`http://localhost:8000${kycDetails.selfie_with_id}`} 
+                    href={mediaUrl(kycDetails.selfie_with_id)} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="block"
                   >
                     <img
-                      src={`http://localhost:8000${kycDetails.selfie_with_id}`}
+                      src={mediaUrl(kycDetails.selfie_with_id)}
                       alt="Selfie ID"
                       className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
                       onError={(e) => {
@@ -1008,13 +1009,13 @@ const handleViewVendor = async (vendor: Vendor) => {
                 <div>
                   <p className="text-sm font-medium mb-2">Justificatif de domicile</p>
                   <a 
-                    href={`http://localhost:8000${kycDetails.proof_of_address}`} 
+                    href={mediaUrl(kycDetails.proof_of_address)} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="block"
                   >
                     <img
-                      src={`http://localhost:8000${kycDetails.proof_of_address}`}
+                      src={mediaUrl(kycDetails.proof_of_address)}
                       alt="Proof Address"
                       className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
                       onError={(e) => {
@@ -1031,13 +1032,13 @@ const handleViewVendor = async (vendor: Vendor) => {
                 <div>
                   <p className="text-sm font-medium mb-2">Registre de commerce</p>
                   <a 
-                    href={`http://localhost:8000${kycDetails.business_registration}`} 
+                    href={mediaUrl(kycDetails.business_registration)} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="block"
                   >
                     <img
-                      src={`http://localhost:8000${kycDetails.business_registration}`}
+                      src={mediaUrl(kycDetails.business_registration)}
                       alt="Business Registration"
                       className="rounded-lg border max-h-64 object-contain hover:opacity-90 transition"
                       onError={(e) => {

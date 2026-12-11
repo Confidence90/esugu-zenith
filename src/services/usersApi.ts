@@ -1,7 +1,7 @@
 // src/services/usersApi.ts - VERSION CORRIGÉE
 import type { User, UsersResponse, Stats } from '@/types/users';
+import { API_BASE_URL } from '@/config/api';
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fonction pour récupérer le token
 const getAuthToken = (): string | null => {

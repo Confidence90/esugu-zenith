@@ -1,7 +1,7 @@
 // src/services/vendorApi.ts - CRÉEZ CE FICHIER
 import type { VendorProduct , Vendor, VendorStats, VendorsResponse} from '@/types/vendor';
+import { API_BASE_URL } from '@/config/api';
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 const getAuthToken = (): string | null => {
   return localStorage.getItem('access_token') || 
