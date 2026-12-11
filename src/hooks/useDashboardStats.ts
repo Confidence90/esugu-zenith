@@ -26,11 +26,11 @@ export function useDashboardStats() {
         }),
         dashboardApi.getRecentOrders().catch(err => {
           console.warn('⚠️ Erreur commandes récentes:', err);
-          return dashboardApi.getMockRecentOrders();
+          return [];
         }),
         dashboardApi.getTopVendors().catch(err => {
           console.warn('⚠️ Erreur top vendeurs:', err);
-          return dashboardApi.getMockTopVendors();
+          return [];
         }),
       ]);
       
@@ -58,8 +58,8 @@ export function useDashboardStats() {
           new_users_today: 0,
           role_distribution: { buyer: 0, seller: 0, admin: 0 }
         },
-        recentOrders: dashboardApi.getMockRecentOrders(),
-        topVendors: dashboardApi.getMockTopVendors(),
+        recentOrders: [],
+        topVendors: [],
         lastUpdated: new Date().toISOString()
       });
     } finally {
