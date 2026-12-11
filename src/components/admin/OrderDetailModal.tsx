@@ -12,7 +12,7 @@ import {
   Clock
 } from 'lucide-react';
 import { Order } from '@/types/orders';
-import { statusColors, statusLabels } from '@/lib/mock-data';
+import { statusColors, statusLabels } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {

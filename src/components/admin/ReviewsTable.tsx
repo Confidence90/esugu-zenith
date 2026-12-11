@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Star, ThumbsUp, ThumbsDown, MessageSquare, Eye, EyeOff, Trash2, MoreHorizontal, BadgeCheck, Clock } from 'lucide-react';
 import { Review, ModerationAction } from '@/types/reviews';
-import { reviewTypeLabels, reviewTypeColors } from '@/lib/mock-reviews';
+import { reviewTypeLabels, reviewTypeColors } from '@/lib/labels';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

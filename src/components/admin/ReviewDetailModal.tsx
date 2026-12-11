@@ -1,7 +1,7 @@
 //src/components/admin/ReviewDetailModal.tsx
 import { Star, ThumbsUp, ThumbsDown, BadgeCheck, MessageSquare, Calendar, User, Mail, Clock } from 'lucide-react';
 import { Review } from '@/types/reviews';
-import { reviewTypeLabels, reviewTypeColors } from '@/lib/mock-reviews';
+import { reviewTypeLabels, reviewTypeColors } from '@/lib/labels';
 import {
   Dialog,
   DialogContent,
