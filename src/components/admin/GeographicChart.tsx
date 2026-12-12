@@ -1,20 +1,14 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { MapPin } from 'lucide-react';
 import { GeographicData } from '@/types/orders';
+import { formatFCFA } from '@/lib/adminFormat';
 
 interface GeographicChartProps {
   data: GeographicData;
 }
 
 export function GeographicChart({ data }: GeographicChartProps) {
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: 'EUR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(value);
-  };
+  const formatCurrency = formatFCFA;
 
   const countryFlags: Record<string, string> = {
     'France': '🇫🇷',

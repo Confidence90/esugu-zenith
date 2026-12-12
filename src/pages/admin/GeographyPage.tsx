@@ -2,20 +2,21 @@ import { AdminHeader } from '@/components/admin/AdminHeader';
 import { GeographicChart } from '@/components/admin/GeographicChart';
 import { StatCard } from '@/components/admin/StatCardv1';
 import { MapPin, Globe, Users, TrendingUp } from 'lucide-react';
-import { mockGeographicData, mockAlerts } from '@/lib/mock-data';
+import { useQuery } from '@tanstack/react-query';
+import { adminPagesApi } from '@/services/adminPagesApi';
+import { useHighPriorityAlerts } from '@/hooks/useHighPriorityAlerts';
+import { formatFCFA } from '@/lib/adminFormat';
+import type { GeographicData } from '@/types/orders';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export function GeographyPage() {
-  const data = mockGeographicData;
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: 'EUR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(value);
-  };
+  const alertCount = useHighPriorityAlerts();
+  const { data: geo, isLoading, error } = useQuery({
+    queryKey: ['admin-geographic'],
+    queryFn: adminPagesApi.getGeographic,
+  });
+  const data: GeographicData = geo ?? { by_country: [], by_location: [] };
+  const formatCurrency = formatFCFA;
 
   const totalOrders = data.by_country.reduce((sum, c) => sum + c.orders, 0);
   const totalRevenue = data.by_country.reduce((sum, c) => sum + c.revenue, 0);
@@ -27,10 +28,21 @@ export function GeographyPage() {
       <AdminHeader 
         title="Analyse géographique" 
         subtitle="Répartition de vos ventes par région"
-        alertCount={mockAlerts.filter(a => a.priority === 'high').length}
+        alertCount={alertCount}
       />
 
       <div className="p-6 space-y-6">
+        {error && (
+          <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+            Impossible de charger l'analyse géographique : {(error as Error).message}
+          </div>
+        )}
+        {!isLoading && !error && data.by_country.length === 0 && (
+          <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+            Aucune commande avec un pays de livraison renseigné pour l'instant.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
@@ -124,7 +136,7 @@ export function GeographyPage() {
               </thead>
               <tbody>
                 {data.by_country.map((country) => {
-                  const marketShare = (country.revenue / totalRevenue) * 100;
+                  const marketShare = totalRevenue ? (country.revenue / totalRevenue) * 100 : 0;
                   return (
                     <tr key={country.country} className="border-b border-border/50 hover:bg-muted/20">
                       <td className="p-3 font-medium">{country.country}</td>

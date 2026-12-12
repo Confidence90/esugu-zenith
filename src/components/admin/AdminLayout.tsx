@@ -2,7 +2,7 @@
 import { ReactNode, useState, useEffect } from "react";
 import AdminAuthDebug from '@/components/debug/AdminAuthDebug';
 import {AdminHeader} from "./AdminHeader";
-import { mockAlerts } from "@/lib/mock-data";
+import { useHighPriorityAlerts } from "@/hooks/useHighPriorityAlerts";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -69,6 +69,7 @@ interface AdminLayoutProps {
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const alertCount = useHighPriorityAlerts();
   const location = useLocation();
   const navigate = useNavigate();
   const { admin, logout, isAuthenticated, loading } = useAdminAuth();
@@ -257,7 +258,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         <AdminHeader 
   title="Dashboard" 
   subtitle="Vue d'ensemble de votre activité"
-  alertCount={mockAlerts.filter(a => a.priority === 'high').length}
+  alertCount={alertCount}
   onMenuClick={() => setSidebarOpen(true)}
 />
 

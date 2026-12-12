@@ -7,7 +7,7 @@ import { ReviewDetailModal } from '@/components/admin/ReviewDetailModal';
 import { RatingDistributionChart } from '@/components/admin/RatingDistributionChart';
 import { TopSellersRating } from '@/components/admin/TopSellersRating';
 import { ReviewsByTypeChart } from '@/components/admin/ReviewsByTypeChart';
-import { mockAlerts } from '@/lib/mock-data';
+import { useHighPriorityAlerts } from '@/hooks/useHighPriorityAlerts';
 import { Review, ReviewFilterType, ModerationAction } from '@/types/reviews';
 import { useToast } from '@/hooks/use-toast';
 import { useAdminReviews } from '@/hooks/useAdminReviews';
@@ -34,6 +34,7 @@ export function ReviewsPage() {
 
   const [selectedReviews, setSelectedReviews] = useState<number[]>([]);
   const [detailReview, setDetailReview] = useState<Review | null>(null);
+  const alertCount = useHighPriorityAlerts();
   
   // Filters
   const [search, setSearch] = useState('');
@@ -202,7 +203,7 @@ export function ReviewsPage() {
       <AdminHeader 
         title="Gestion des avis" 
         subtitle="Modérez et analysez les avis de la plateforme"
-        alertCount={mockAlerts.filter(a => a.priority === 'high').length}
+        alertCount={alertCount}
       />
 
       <div className="p-6 space-y-6">

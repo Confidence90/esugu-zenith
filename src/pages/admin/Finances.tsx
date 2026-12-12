@@ -1,44 +1,38 @@
-import { useState } from "react";
-import { DollarSign, TrendingUp, TrendingDown, Filter, Download } from "lucide-react";
+import { useEffect, useState } from "react";
+import { DollarSign, TrendingUp, Clock, Filter, Download, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import StatCard from "@/components/admin/StatCard";
-
-// Mock data
-const revenueData = [
-  { id: 1, date: "2025-01-15", amount: 45000, commission: 4500, seller: "TechStore", status: "completed" },
-  { id: 2, date: "2025-01-14", amount: 32000, commission: 3200, seller: "FashionHub", status: "completed" },
-  { id: 3, date: "2025-01-13", amount: 18500, commission: 1850, seller: "HomeDecor", status: "pending" },
-  { id: 4, date: "2025-01-12", amount: 27300, commission: 2730, seller: "GadgetWorld", status: "completed" },
-  { id: 5, date: "2025-01-11", amount: 15800, commission: 1580, seller: "BeautyShop", status: "completed" },
-];
+import { useToast } from "@/hooks/use-toast";
+import { adminPagesApi, type FinancesResponse } from "@/services/adminPagesApi";
+import { formatDate, formatFCFA, transactionGroupClasses, transactionGroupLabels } from "@/lib/adminFormat";
 
 export default function Finances() {
   const [periodFilter, setPeriodFilter] = useState("month");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [data, setData] = useState<FinancesResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
-  const filteredData = revenueData.filter(item =>
-    statusFilter === "all" ? true : item.status === statusFilter
-  );
+  useEffect(() => {
+    setLoading(true);
+    adminPagesApi
+      .getFinances({ period: periodFilter, status: statusFilter })
+      .then(setData)
+      .catch((error) => toast({ title: "Erreur", description: error.message, variant: "destructive" }))
+      .finally(() => setLoading(false));
+  }, [periodFilter, statusFilter, toast]);
 
-  const totalRevenue = filteredData.reduce((sum, item) => sum + item.amount, 0);
-  const totalCommission = filteredData.reduce((sum, item) => sum + item.commission, 0);
+  const handleExport = () =>
+    adminPagesApi
+      .exportTransactions({ period: periodFilter, status: statusFilter })
+      .catch((error) => toast({ title: "Erreur d'export", description: error.message, variant: "destructive" }));
+
+  const summary = data?.summary;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -48,39 +42,22 @@ export default function Finances() {
           <h1 className="text-3xl font-bold text-foreground mb-2">Gestion Financière</h1>
           <p className="text-muted-foreground">Revenus, commissions et transactions de la plateforme</p>
         </div>
-        <Button className="gap-2">
+        <Button className="gap-2" onClick={handleExport}>
           <Download className="h-4 w-4" />
           Exporter
         </Button>
       </div>
 
-      {/* Statistiques */}
+      {/* Statistiques (paiements aboutis sur la période choisie) */}
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard
-          title="Revenus totaux"
-          value={`${totalRevenue.toLocaleString()} FCFA`}
-          icon={DollarSign}
-          trend={{ value: 12.5, isPositive: true }}
-          variant="default"
-        />
-        <StatCard
-          title="Commissions"
-          value={`${totalCommission.toLocaleString()} FCFA`}
-          icon={TrendingUp}
-          trend={{ value: 8.3, isPositive: true }}
-          variant="success"
-        />
-        <StatCard
-          title="En attente"
-          value="18 500 FCFA"
-          icon={TrendingDown}
-          variant="warning"
-        />
+        <StatCard title="Montant encaissé" value={formatFCFA(summary?.total_amount)} icon={DollarSign} variant="default" />
+        <StatCard title="Commissions" value={formatFCFA(summary?.commission)} icon={TrendingUp} variant="success" />
+        <StatCard title="En attente" value={formatFCFA(summary?.pending_amount)} icon={Clock} variant="warning" />
         <StatCard
           title="Transactions"
-          value="247"
-          icon={DollarSign}
-          trend={{ value: 15.2, isPositive: true }}
+          value={summary?.transactions ?? 0}
+          subtitle={summary ? `${summary.paid_transactions} payée(s)` : undefined}
+          icon={Receipt}
           variant="default"
         />
       </div>
@@ -89,16 +66,17 @@ export default function Finances() {
       <Card className="shadow-md">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>Historique des revenus</CardTitle>
+            <CardTitle>Historique des paiements</CardTitle>
             <div className="flex gap-2">
               <Select value={periodFilter} onValueChange={setPeriodFilter}>
                 <SelectTrigger className="w-[150px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="week">Cette semaine</SelectItem>
-                  <SelectItem value="month">Ce mois</SelectItem>
-                  <SelectItem value="year">Cette année</SelectItem>
+                  <SelectItem value="week">7 derniers jours</SelectItem>
+                  <SelectItem value="month">30 derniers jours</SelectItem>
+                  <SelectItem value="year">12 derniers mois</SelectItem>
+                  <SelectItem value="all">Depuis le début</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -108,8 +86,10 @@ export default function Finances() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous</SelectItem>
-                  <SelectItem value="completed">Complétés</SelectItem>
+                  <SelectItem value="paid">Payées</SelectItem>
                   <SelectItem value="pending">En attente</SelectItem>
+                  <SelectItem value="failed">Échouées</SelectItem>
+                  <SelectItem value="refunded">Remboursées</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -123,24 +103,40 @@ export default function Finances() {
                   <TableHead>Date</TableHead>
                   <TableHead>Vendeur</TableHead>
                   <TableHead>Montant</TableHead>
-                  <TableHead>Commission (10%)</TableHead>
+                  <TableHead>Commission</TableHead>
+                  <TableHead>Net vendeur</TableHead>
                   <TableHead>Statut</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredData.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>{new Date(item.date).toLocaleDateString('fr-FR')}</TableCell>
-                    <TableCell className="font-medium">{item.seller}</TableCell>
-                    <TableCell>{item.amount.toLocaleString()} FCFA</TableCell>
-                    <TableCell className="text-success">{item.commission.toLocaleString()} FCFA</TableCell>
-                    <TableCell>
-                      <Badge variant={item.status === "completed" ? "default" : "secondary"}>
-                        {item.status === "completed" ? "Complété" : "En attente"}
-                      </Badge>
+                {loading ? (
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={6}><Skeleton className="h-6 w-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : data?.results.length ? (
+                  data.results.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>{formatDate(item.created_at)}</TableCell>
+                      <TableCell className="font-medium">{item.seller}</TableCell>
+                      <TableCell>{formatFCFA(item.amount)}</TableCell>
+                      <TableCell className="text-success">{formatFCFA(item.commission)}</TableCell>
+                      <TableCell>{formatFCFA(item.net_amount)}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={transactionGroupClasses[item.status_group]} title={item.status_label}>
+                          {transactionGroupLabels[item.status_group]}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                      Aucun paiement sur cette période
                     </TableCell>
                   </TableRow>
-                ))}
+                )}
               </TableBody>
             </Table>
           </div>
