@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import axios from 'axios';
+import { API_BASE_URL } from '@/config/api';
 
 export interface AdminUser {
   id: number;
@@ -43,7 +44,7 @@ export function useAdminAuth() {
       console.log('🔍 Vérification des permissions admin...');
       
       const response = await axios.get(
-        "http://localhost:8000/api/users/check-admin-permission/",
+        `${API_BASE_URL}/users/check-admin-permission/`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -98,7 +99,7 @@ export function useAdminAuth() {
 
       // Récupérer les informations utilisateur complètes
       const userResponse = await axios.get(
-        "http://localhost:8000/api/users/me/",
+        `${API_BASE_URL}/users/me/`,
         {
           headers: {
             Authorization: `Bearer ${token}`,

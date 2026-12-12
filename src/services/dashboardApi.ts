@@ -1,5 +1,5 @@
+import { API_BASE_URL } from '@/config/api';
 // src/services/dashboardApi.ts - VERSION COMPLÈTE CORRIGÉE
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Utiliser le token admin
 const getAuthToken = (): string | null => {
@@ -55,7 +55,7 @@ export const dashboardApi = {
       
       if (!response.ok) {
         console.warn('⚠️ Endpoint commandes récentes non disponible, utilisation de données simulées');
-        return this.getMockRecentOrders();
+        return [];
       }
       
       const data = await response.json();
@@ -64,7 +64,7 @@ export const dashboardApi = {
       return this.transformRecentOrders(data);
     } catch (error) {
       console.error('❌ Error in getRecentOrders:', error);
-      return this.getMockRecentOrders();
+      return [];
     }
   },
   
@@ -85,7 +85,7 @@ export const dashboardApi = {
       
       if (!response.ok) {
         console.warn('⚠️ Endpoint top vendeurs non disponible, utilisation de données simulées');
-        return this.getMockTopVendors();
+        return [];
       }
       
       const data = await response.json();
@@ -101,10 +101,10 @@ export const dashboardApi = {
       }
       
       // Sinon retourner vide
-      return this.getMockTopVendors();
+      return [];
     } catch (error) {
       console.error('❌ Error in getTopVendors:', error);
-      return this.getMockTopVendors();
+      return [];
     }
   },
 
@@ -114,7 +114,7 @@ export const dashboardApi = {
     
     if (!apiData || !apiData.recent_orders || !Array.isArray(apiData.recent_orders)) {
       console.warn('❌ Format de données invalide, utilisation de données simulées');
-      return this.getMockRecentOrders();
+      return [];
     }
 
     const transformed = apiData.recent_orders.map((order: any) => {
@@ -151,7 +151,7 @@ export const dashboardApi = {
     // Si transformation échoue, utiliser les mocks
     if (transformed.length === 0) {
       console.warn('⚠️ Aucune commande transformée, utilisation de données simulées');
-      return this.getMockRecentOrders();
+      return [];
     }
 
     console.log('✅ Commandes transformées:', transformed);
@@ -236,90 +236,8 @@ export const dashboardApi = {
       name: vendor.name || vendor.email || 'Vendeur inconnu',
       sales: typeof vendor.sales === 'number' ? vendor.sales : (vendor.total_revenue || 0),
       orders: vendor.orders || vendor.order_count || 0,
-      rating: vendor.rating || 4.5
+      rating: vendor.rating ?? 0
     };
-  },
-
-  // Données simulées pour les commandes récentes (format CFA)
-  getMockRecentOrders(): any[] {
-    return [
-      { 
-        id: "#ORD-12458", 
-        customer: "Marie Dupont", 
-        product: "iPhone 14 Pro", 
-        amount: "1 299 000 CFA", 
-        status: "Complétée", 
-        date: "Il y a 2h" 
-      },
-      { 
-        id: "#ORD-12457", 
-        customer: "Jean Martin", 
-        product: "MacBook Pro", 
-        amount: "2 499 000 CFA", 
-        status: "Confirmée", 
-        date: "Il y a 4h" 
-      },
-      { 
-        id: "#ORD-12456", 
-        customer: "Sophie Bernard", 
-        product: "AirPods Pro", 
-        amount: "279 000 CFA", 
-        status: "Livrée", 
-        date: "Il y a 5h" 
-      },
-      { 
-        id: "#ORD-12455", 
-        customer: "Pierre Leroy", 
-        product: "Samsung Galaxy S23", 
-        amount: "899 000 CFA", 
-        status: "En attente", 
-        date: "Il y a 6h" 
-      },
-      { 
-        id: "#ORD-12454", 
-        customer: "Alice Moreau", 
-        product: "iPad Air", 
-        amount: "749 000 CFA", 
-        status: "Expédiée", 
-        date: "Il y a 7h" 
-      },
-    ];
-  },
-
-  // Données simulées pour les top vendeurs
-  getMockTopVendors(): any[] {
-    return [
-      { 
-        name: "TechStore", 
-        sales: 45680000, 
-        orders: 234, 
-        rating: 4.9 
-      },
-      { 
-        name: "ElectroShop", 
-        sales: 38920000, 
-        orders: 198, 
-        rating: 4.8 
-      },
-      { 
-        name: "GadgetHub", 
-        sales: 32450000, 
-        orders: 167, 
-        rating: 4.7 
-      },
-      { 
-        name: "MobileWorld", 
-        sales: 28760000, 
-        orders: 145, 
-        rating: 4.6 
-      },
-      { 
-        name: "DigitalZone", 
-        sales: 24530000, 
-        orders: 132, 
-        rating: 4.5 
-      },
-    ];
   },
 
   // Méthode de debug pour tester la connexion

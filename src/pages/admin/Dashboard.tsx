@@ -8,8 +8,6 @@ import {
   TrendingUp,
   UserCheck,
   Star,
-  Eye,
-  MessageSquare,
   RefreshCw,
 } from "lucide-react";
 import {StatCard} from "@/components/admin/StatCardv1";
@@ -43,7 +41,6 @@ export default function Dashboard() {
       value: data.stats.total_users?.toLocaleString() || "0",
       icon: Users,
       variant: "primary" as const,
-      trend: { value: 12.5, isPositive: true },
       subtitle: `+${data.stats.new_users_today} nouveaux aujourd'hui`,
     },
     {
@@ -51,24 +48,19 @@ export default function Dashboard() {
       value: data.stats.sellers_count?.toLocaleString() || "0",
       icon: Store,
       variant: "success" as const,
-      trend: { value: 8.2, isPositive: true },
       subtitle: `${data.stats.role_distribution?.seller || 0} vendeurs vérifiés`,
     },
     {
       title: "Produits en ligne",
-      value: data.stats.products_count?.toLocaleString() || "8,742",
+      value: data.stats.products_count?.toLocaleString() || "0",
       icon: Package,
       variant: "default" as const,
-      trend: { value: 15.3, isPositive: true },
-      subtitle: "342 ajoutés cette semaine",
     },
     {
-      title: "Revenus du mois",
-      value: data.stats.total_revenue ? `€${data.stats.total_revenue.toLocaleString()}` : "€24,580",
+      title: "Chiffre d'affaires",
+      value: `${(data.stats.total_revenue || 0).toLocaleString('fr-FR')} FCFA`,
       icon: DollarSign,
       variant: "warning" as const,
-      trend: { value: 23.1, isPositive: true },
-      subtitle: "+€4,320 vs mois dernier",
     },
   ] : [];
 
@@ -157,35 +149,10 @@ export default function Dashboard() {
                 </div>
               </div>
               <p className="text-2xl font-bold text-foreground">
-                {data?.stats?.recent_orders_count || 128}
+                {data?.stats?.recent_orders_count ?? 0}
               </p>
             </div>
 
-            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-yellow-100">
-                  <Eye className="w-5 h-5 text-yellow-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Vues produits</p>
-                  <p className="text-xs text-muted-foreground">Aujourd'hui</p>
-                </div>
-              </div>
-              <p className="text-2xl font-bold text-foreground">2,847</p>
-            </div>
-
-            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-red-100">
-                  <MessageSquare className="w-5 h-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Messages en attente</p>
-                  <p className="text-xs text-muted-foreground">Support</p>
-                </div>
-              </div>
-              <p className="text-2xl font-bold text-foreground">12</p>
-            </div>
           </CardContent>
         </Card>
 

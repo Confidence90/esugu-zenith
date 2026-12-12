@@ -5,6 +5,7 @@ import type {
   OrderStats, 
   FilterParams
 } from '@/types/orders';
+import { API_BASE_URL } from '@/config/api';
 
 interface BulkUpdateData {
   status?: string;
@@ -12,7 +13,6 @@ interface BulkUpdateData {
   action?: string;
 }
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fonction pour récupérer le token
 const getAuthToken = (): string | null => {
@@ -228,7 +228,7 @@ export const ordersApi = {
   // Actions en masse
   async bulkUpdateOrders(orderIds: number[], data: BulkUpdateData): Promise<void> {
     try {
-      const url = `${API_BASE_URL}/commandes/bulk-action/`;
+      const url = `${API_BASE_URL}/commandes/admin/bulk-action/`;
       console.log('🔄 Bulk updating orders:', url, orderIds);
       
       const response = await fetch(url, {
@@ -253,7 +253,7 @@ export const ordersApi = {
 
   async bulkDeleteOrders(orderIds: number[]): Promise<void> {
     try {
-      const url = `${API_BASE_URL}/commandes/bulk-action/`;
+      const url = `${API_BASE_URL}/commandes/admin/bulk-action/`;
       console.log('🔄 Bulk deleting orders:', url, orderIds);
       
       const response = await fetch(url, {

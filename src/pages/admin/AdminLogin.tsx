@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Shield, Lock, Mail, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
 import axios from "axios";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { API_BASE_URL } from '@/config/api';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -78,7 +79,7 @@ export default function AdminLogin() {
       
       // Étape 1: Connexion standard
       const response = await axios.post(
-        "http://localhost:8000/api/users/login/",
+        `${API_BASE_URL}/users/login/`,
         {
           email: loginData.email.trim(),
           password: loginData.password,
@@ -96,7 +97,7 @@ export default function AdminLogin() {
 
       // Étape 2: Récupérer les informations utilisateur de base
       const userInfoResponse = await axios.get(
-        "http://localhost:8000/api/users/me/",
+        `${API_BASE_URL}/users/me/`,
         {
           headers: {
             Authorization: `Bearer ${token}`,

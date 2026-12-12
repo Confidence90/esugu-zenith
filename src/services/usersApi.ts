@@ -1,7 +1,7 @@
 // src/services/usersApi.ts - VERSION CORRIGÉE
 import type { User, UsersResponse, Stats } from '@/types/users';
+import { API_BASE_URL } from '@/config/api';
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fonction pour récupérer le token
 const getAuthToken = (): string | null => {
@@ -230,7 +230,7 @@ export const usersApi = {
     const token = getAuthToken();
     if (!token) throw new Error('Non authentifié');
 
-    const url = `${API_BASE_URL}/users/admin/vendors/${vendorId}/reject-kyc/`;
+    const url = `${API_BASE_URL}/users/admin/kyc/${vendorId}/reject/`;
     
     const response = await fetch(url, {
       method: 'POST',

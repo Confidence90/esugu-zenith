@@ -2,7 +2,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ReviewsByType } from '@/types/reviews';
-import { reviewTypeLabels } from '@/lib/mock-reviews';
+import { reviewTypeLabels } from '@/lib/labels';
 
 interface ReviewsByTypeChartProps {
   data: ReviewsByType;

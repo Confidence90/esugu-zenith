@@ -105,3 +105,17 @@ export interface BulkUpdateData {
   is_packaged?: boolean;
   action?: string;
 }
+/** Alerte affichée dans l'en-tête de l'administration. */
+export interface Alert {
+  type: 'danger' | 'warning' | 'info' | 'success';
+  title: string;
+  message: string;
+  priority: 'high' | 'medium' | 'low';
+  action_url?: string;
+}
+
+/** Répartition géographique des ventes (page Géographie). */
+export interface GeographicData {
+  by_country: { country: string; orders: number; revenue: number; avg_order_value: number }[];
+  by_location: { location: string; customers: number; orders: number; total_spent: number }[];
+}

@@ -1,7 +1,7 @@
 // src/services/productsApi.ts
 import type { Product, ProductsResponse, ProductStats, Category, CreateProductData, UpdateProductData } from '@/types/listings';
+import { API_BASE_URL } from '@/config/api';
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fonction pour récupérer le token
 const getAuthToken = (): string | null => {

@@ -6,8 +6,8 @@ import type {
   ReviewsByType,
   ReviewStats
 } from '@/types/reviews';
+import { API_BASE_URL } from '@/config/api';
 
-const API_BASE_URL = 'http://localhost:8000/api';
 
 // CORRECTION : Même fonction que dans usersApi.ts
 const getAuthToken = (): string | null => {

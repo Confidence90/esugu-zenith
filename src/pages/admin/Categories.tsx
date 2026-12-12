@@ -1,49 +1,10 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { 
-  FolderOpen, Plus, Edit, Trash2, Package, 
-  ChevronDown, ChevronRight, Layers, 
-  Filter, Download, Search, Eye, MoreHorizontal,
-  RefreshCw, AlertCircle, Clock, CheckCircle, XCircle,
-  ArrowUpDown, X, Loader2, Home, Smartphone, Car,
-  Shirt, Volleyball, Baby, Heart, Briefcase,
-  GraduationCap, Handshake, Apple, PawPrint,
-  ChevronLeft, ChevronRight as ChevronRightIcon
-} from "lucide-react";
+import { FolderOpen, Package, Layers, Search, RefreshCw, CheckCircle, Loader2, Home, Smartphone, Car, Shirt, Volleyball, Baby, Heart, Briefcase, GraduationCap, Handshake, Apple, PawPrint } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -51,26 +12,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import StatCard from "@/components/admin/StatCard";
-import { Skeleton } from "@/components/ui/skeleton";
 
 // Service API
 import { categoriesApi } from "@/services/categoriesApi";
 import { CategoryWithCount } from "@/types/categories";
 
+import AddCategoryDialog from '@/components/admin/categories/AddCategoryDialog';
+import CategoriesTableCard from '@/components/admin/categories/CategoriesTableCard';
+import CategoryDetailsDialog from '@/components/admin/categories/CategoryDetailsDialog';
+import DeleteCategoryDialog from '@/components/admin/categories/DeleteCategoryDialog';
+import BulkCategoryActionDialog from '@/components/admin/categories/BulkCategoryActionDialog';
 // Types
 interface FilterState {
   search: string;
@@ -162,7 +115,7 @@ export default function Categories() {
   if (!bulkAction) return;
 
   try {
-    let updateData: any = {};
+    const updateData: any = {};
     
     switch (bulkAction) {
       case 'move':
@@ -478,72 +431,14 @@ export default function Categories() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Actualiser
           </Button>
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                Nouvelle catégorie
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-              <DialogHeader>
-                <DialogTitle>Ajouter une catégorie</DialogTitle>
-                <DialogDescription>
-                  Créez une nouvelle catégorie principale ou une sous-catégorie
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nom de la catégorie *</Label>
-                  <Input
-                    id="name"
-                    placeholder="Ex: Électronique"
-                    value={newCategory.name}
-                    onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="parent">Catégorie parente</Label>
-                  <Select
-                    value={newCategory.parent?.toString() || ""}
-                    onValueChange={(value) => 
-                      setNewCategory({ ...newCategory, parent: value ? parseInt(value) : null })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Catégorie principale (sans parent)" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="null">Catégorie principale</SelectItem>
-                      {categories
-                        .filter(cat => !cat.parent)
-                        .map((category) => (
-                          <SelectItem key={category.id} value={category.id.toString()}>
-                            {category.name}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Description de la catégorie"
-                    value={newCategory.description}
-                    onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })}
-                    rows={3}
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                  Annuler
-                </Button>
-                <Button onClick={handleAddCategory}>Créer</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <AddCategoryDialog
+            categories={categories}
+            handleAddCategory={handleAddCategory}
+            isAddDialogOpen={isAddDialogOpen}
+            newCategory={newCategory}
+            setIsAddDialogOpen={setIsAddDialogOpen}
+            setNewCategory={setNewCategory}
+          />
         </div>
       </div>
 
@@ -648,594 +543,62 @@ export default function Categories() {
       </Card>
 
       {/* Table des catégories */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Liste des catégories</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">
-                    <Checkbox 
-                      checked={
-                        selectedCategories.length === filteredCategories.length && 
-                        filteredCategories.length > 0
-                      }
-                      onCheckedChange={handleSelectAll}
-                    />
-                  </TableHead>
-                  <TableHead>Catégorie</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Parent</TableHead>
-                  <TableHead>Produits</TableHead>
-                  <TableHead>Sous-catégories</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, index) => (
-                    <TableRow key={index}>
-                      <TableCell><Skeleton className="h-4 w-4" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-48" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : filteredCategories.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
-                      <p className="text-muted-foreground">Aucune catégorie trouvée</p>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredCategories.map((category) => (
-                    <>
-                      {/* Catégorie principale */}
-                      <TableRow key={category.id} className={category.parent ? "bg-black-50" : "bg-black-100"}>
-                        <TableCell>
-                          <Checkbox 
-                            checked={selectedCategories.includes(category.id)}
-                            onCheckedChange={() => handleSelectCategory(category.id)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex-shrink-0">
-                              {getIconForCategory(category.name)}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium truncate">
-                                  {category.name}
-                                </span>
-                                {category.parent && (
-                                  <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                                )}
-                              </div>
-                              {category.parent && (
-                                <p className="text-sm text-muted-foreground truncate">
-                                  Sous-catégorie
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <div className="truncate">
-                            {category.description || "—"}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {category.parent 
-                            ? categories.find(c => c.id === category.parent)?.name || `ID: ${category.parent}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">
-                            {category.product_count} produits
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">
-                            {category.subcategories_count || 0}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleViewCategory(category)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            
-                            <Dialog 
-                              open={isEditDialogOpen && editingCategory?.id === category.id} 
-                              onOpenChange={(open) => {
-                                setIsEditDialogOpen(open);
-                                if (!open) setEditingCategory(null);
-                              }}
-                            >
-                              <DialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setEditingCategory(category)}
-                                >
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="sm:max-w-[425px]">
-                                <DialogHeader>
-                                  <DialogTitle>Modifier la catégorie</DialogTitle>
-                                </DialogHeader>
-                                <div className="space-y-4 py-4">
-                                  <div className="space-y-2">
-                                    <Label htmlFor="edit-name">Nom</Label>
-                                    <Input
-                                      id="edit-name"
-                                      value={editingCategory?.name || ""}
-                                      onChange={(e) => 
-                                        setEditingCategory(editingCategory ? 
-                                          { ...editingCategory, name: e.target.value } : null)
-                                      }
-                                    />
-                                  </div>
-                                  <div className="space-y-2">
-                                    <Label htmlFor="edit-description">Description</Label>
-                                    <Textarea
-                                      id="edit-description"
-                                      value={editingCategory?.description || ""}
-                                      onChange={(e) => 
-                                        setEditingCategory(editingCategory ? 
-                                          { ...editingCategory, description: e.target.value } : null)
-                                      }
-                                      rows={3}
-                                    />
-                                  </div>
-                                </div>
-                                <DialogFooter>
-                                  <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
-                                    Annuler
-                                  </Button>
-                                  <Button onClick={handleEditCategory}>Enregistrer</Button>
-                                </DialogFooter>
-                              </DialogContent>
-                            </Dialog>
-
-                            <AlertDialog 
-                              open={deletingCategory?.id === category.id} 
-                              onOpenChange={(open) => {
-                                if (!open) setDeletingCategory(null);
-                              }}
-                            >
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setDeletingCategory(category)}
-                                  disabled={category.product_count > 0}
-                                >
-                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Êtes-vous sûr ?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Cette action supprimera la catégorie "{category.name}" 
-                                    et toutes ses sous-catégories. Cette action est irréversible.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => handleDeleteCategory(category)}
-                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                  >
-                                    Supprimer
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Sous-catégories (si la catégorie est principale) */}
-                      {!category.parent && category.subcategories && category.subcategories.length > 0 && (
-                        category.subcategories.map((subcategory: any) => (
-                          <TableRow key={subcategory.id} className="bg-black-50">
-                            <TableCell>
-                              <Checkbox 
-                                checked={selectedCategories.includes(subcategory.id)}
-                                onCheckedChange={() => handleSelectCategory(subcategory.id)}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-3 pl-12">
-                                <div className="flex-shrink-0">
-                                  <FolderOpen className="h-4 w-4 text-muted-foreground" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <span className="font-medium truncate">
-                                    {subcategory.name}
-                                  </span>
-                                  <p className="text-sm text-muted-foreground truncate">
-                                    Sous-catégorie
-                                  </p>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="max-w-xs">
-                              <div className="truncate">
-                                {subcategory.description || "—"}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              {category.name}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline">
-                                {subcategory.product_count || 0} produits {/* Afficher le count */}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                0
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex justify-end gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => {
-                                    // Créer un objet CategoryWithCount complet pour la sous-catégorie
-                                    const subCategoryFull: CategoryWithCount = {
-                                      id: subcategory.id,
-                                      name: subcategory.name,
-                                      description: subcategory.description || null,
-                                      image: null,
-                                      parent: category.id,
-                                      subcategories: [],
-                                      created_at: category.created_at, // Utiliser la date de la catégorie parent
-                                      updated_at: category.updated_at,
-                                      product_count: subcategory.product_count || 0,
-                                      subcategories_count: 0
-                                    };
-                                    handleViewCategory(subCategoryFull);
-                                  }}
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          {filteredCategories.length > 0 && (
-            <div className="flex items-center justify-between px-6 py-4 border-t">
-              <div className="text-sm text-muted-foreground">
-                {`${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, totalCount)} sur ${totalCount} catégories`}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handlePreviousPage}
-                  disabled={!hasPrevious}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <span className="text-sm">
-                  Page {page}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNextPage}
-                  disabled={!hasNext}
-                >
-                  <ChevronRightIcon className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Actions en masse */}
-          {selectedCategories.length > 0 && (
-            <div className="flex items-center justify-between p-4 bg-muted/30 border-t">
-              <div className="text-sm text-muted-foreground">
-                {selectedCategories.length} catégorie(s) sélectionnée(s)
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setBulkActionDialogOpen(true)}
-                >
-                  Actions en masse
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Supprimer
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <CategoriesTableCard
+        categories={categories}
+        deletingCategory={deletingCategory}
+        editingCategory={editingCategory}
+        filteredCategories={filteredCategories}
+        getIconForCategory={getIconForCategory}
+        handleDeleteCategory={handleDeleteCategory}
+        handleEditCategory={handleEditCategory}
+        handleNextPage={handleNextPage}
+        handlePreviousPage={handlePreviousPage}
+        handleSelectAll={handleSelectAll}
+        handleSelectCategory={handleSelectCategory}
+        handleViewCategory={handleViewCategory}
+        hasNext={hasNext}
+        hasPrevious={hasPrevious}
+        isEditDialogOpen={isEditDialogOpen}
+        loading={loading}
+        page={page}
+        pageSize={pageSize}
+        selectedCategories={selectedCategories}
+        setBulkActionDialogOpen={setBulkActionDialogOpen}
+        setDeleteDialogOpen={setDeleteDialogOpen}
+        setDeletingCategory={setDeletingCategory}
+        setEditingCategory={setEditingCategory}
+        setIsEditDialogOpen={setIsEditDialogOpen}
+        totalCount={totalCount}
+      />
 
       {/* Dialog: Détails de la catégorie */}
-      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Détails de la catégorie</DialogTitle>
-            <DialogDescription>
-              Informations complètes sur la catégorie
-            </DialogDescription>
-          </DialogHeader>
-          
-          {selectedCategory && (
-            <div className="space-y-6">
-              <div className="flex items-start gap-4">
-                <div className="flex-shrink-0">
-                  <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center">
-                    {getIconForCategory(selectedCategory.name)}
-                  </div>
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-2xl font-bold">{selectedCategory.name}</h3>
-                  <p className="text-muted-foreground">
-                    Créée le {new Date(selectedCategory.created_at).toLocaleDateString('fr-FR')}
-                  </p>
-                </div>
-                <Badge variant="outline" className={
-                  selectedCategory.product_count > 0 
-                    ? 'bg-green-100 text-green-800 border-green-300'
-                    : 'bg-gray-100 text-gray-800 border-gray-300'
-                }>
-                  {selectedCategory.product_count > 0 ? 'Active' : 'Inactive'}
-                </Badge>
-              </div>
-
-              <Separator />
-
-              <Tabs defaultValue="infos">
-                <TabsList className="grid grid-cols-3 w-full">
-                  <TabsTrigger value="infos">Informations</TabsTrigger>
-                  <TabsTrigger value="produits">Produits</TabsTrigger>
-                  <TabsTrigger value="hierarchie">Hiérarchie</TabsTrigger>
-                </TabsList>
-                
-                <TabsContent value="infos" className="space-y-4 pt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <FolderOpen className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Nom complet</span>
-                      </div>
-                      <p className="font-medium">{selectedCategory.name}</p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Nombre de produits</span>
-                      </div>
-                      <p className="text-2xl font-bold">
-                        {selectedCategory.product_count}
-                      </p>
-                    </div>
-                    
-                    {selectedCategory.parent && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <Layers className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">Catégorie parente</span>
-                        </div>
-                        <p className="font-medium">
-                          {selectedCategory.parent 
-                            ? categories.find(c => c.id === selectedCategory.parent)?.name || `ID: ${selectedCategory.parent}`
-                            : "—"}
-                        </p>
-                      </div>
-                    )}
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Layers className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Sous-catégories</span>
-                      </div>
-                      <p className="text-2xl font-bold">
-                        {selectedCategory.subcategories_count || 0}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Description</h4>
-                    <div className="p-3 border rounded-lg bg-muted/30">
-                      <p className="text-sm whitespace-pre-wrap">
-                        {selectedCategory.description || "Aucune description"}
-                      </p>
-                    </div>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="produits" className="space-y-4 pt-4">
-                  <div className="text-center py-8">
-                    <Package className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
-                    <p className="text-muted-foreground">
-                      {selectedCategory.product_count > 0
-                        ? `Cette catégorie contient ${selectedCategory.product_count} produits`
-                        : "Aucun produit dans cette catégorie"
-                      }
-                    </p>
-                    <Button className="mt-4" variant="outline">
-                      Voir tous les produits
-                    </Button>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="hierarchie" className="space-y-4 pt-4">
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Structure hiérarchique</h4>
-                    <div className="p-4 border rounded-lg bg-muted/30">
-                      <div className="flex items-center gap-2 mb-2">
-                        <FolderOpen className="h-5 w-5 text-blue-600" />
-                        <span className="font-medium">{selectedCategory.name}</span>
-                        <Badge>{selectedCategory.product_count} produits</Badge>
-                      </div>
-                      
-                      {selectedCategory.subcategories && selectedCategory.subcategories.length > 0 && (
-                        <div className="ml-6 border-l-2 border-gray-200 pl-4 space-y-2">
-                          {selectedCategory.subcategories.map((subcat) => (
-                            <div key={subcat.id} className="flex items-center gap-2">
-                              <ChevronRight className="h-4 w-4 text-gray-400" />
-                              <FolderOpen className="h-4 w-4 text-gray-500" />
-                              <span className="text-sm">{subcat.name}</span>
-                              <Badge variant="outline" className="text-xs">0 produits</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </TabsContent>
-              </Tabs>
-
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
-                  Fermer
-                </Button>
-                <Button onClick={() => {
-                  setViewDialogOpen(false);
-                  setEditingCategory(selectedCategory);
-                  setIsEditDialogOpen(true);
-                }}>
-                  Modifier
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <CategoryDetailsDialog
+        categories={categories}
+        getIconForCategory={getIconForCategory}
+        selectedCategory={selectedCategory}
+        setEditingCategory={setEditingCategory}
+        setIsEditDialogOpen={setIsEditDialogOpen}
+        setViewDialogOpen={setViewDialogOpen}
+        viewDialogOpen={viewDialogOpen}
+      />
 
       {/* Dialog de suppression */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmer la suppression</DialogTitle>
-            <DialogDescription>
-              Êtes-vous sûr de vouloir supprimer {selectedCategories.length} catégorie(s) ?
-              Cette action est irréversible.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteDialogOpen(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleBulkDelete}
-            >
-              Supprimer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteCategoryDialog
+        deleteDialogOpen={deleteDialogOpen}
+        handleBulkDelete={handleBulkDelete}
+        selectedCategories={selectedCategories}
+        setDeleteDialogOpen={setDeleteDialogOpen}
+      />
 
       {/* Dialog d'actions en masse */}
-      <Dialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Actions en masse</DialogTitle>
-            <DialogDescription>
-              Appliquer une action à {selectedCategories.length} catégorie(s) sélectionnée(s)
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('move')}
-              >
-                <ArrowUpDown className="h-4 w-4 mr-2" />
-                Déplacer vers
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('activate')}
-              >
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Activer
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('deactivate')}
-              >
-                <XCircle className="h-4 w-4 mr-2" />
-                Désactiver
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('export')}
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Exporter
-              </Button>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setBulkActionDialogOpen(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              onClick={handleBulkAction}
-              disabled={!bulkAction}
-            >
-              Appliquer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BulkCategoryActionDialog
+        bulkAction={bulkAction}
+        bulkActionDialogOpen={bulkActionDialogOpen}
+        handleBulkAction={handleBulkAction}
+        selectedCategories={selectedCategories}
+        setBulkAction={setBulkAction}
+        setBulkActionDialogOpen={setBulkActionDialogOpen}
+      />
     </div>
   );
 }

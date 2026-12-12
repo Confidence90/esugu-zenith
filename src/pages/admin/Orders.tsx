@@ -1,86 +1,22 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { 
-  ShoppingCart, 
-  Package, 
-  Truck, 
-  CheckCircle, 
-  XCircle, 
-  Filter, 
-  Download,
-  Search,
-  Eye,
-  MoreHorizontal,
-  RefreshCw,
-  AlertCircle,
-  Clock,
-  DollarSign,
-  Users,
-  MapPin,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ShoppingCart, Package, CheckCircle, Download, RefreshCw, Clock, DollarSign, Trash2 } from "lucide-react";
 import { OrderFilters } from "@/components/admin/OrderFilters";
-import { OrdersTable } from "@/components/admin/OrdersTable";
 import { OrderDetailModal } from "@/components/admin/OrderDetailModal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import StatCard from "@/components/admin/StatCard";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import type { Order, FilterParams, OrderStatus } from "@/types/orders";
 import { ordersApi } from "@/services/ordersApi";
-import { 
-  formatDate, 
-  formatPrice, 
-  normalizeOrder, 
-  getCustomerDisplayName, 
-  getSellerDisplayName,
-  getStatusLabel,
-  getStatusColor 
-} from "@/utils/orderUtils";
+import { formatPrice, normalizeOrder } from "@/utils/orderUtils";
 
+import OrdersTableCard from '@/components/admin/orders/OrdersTableCard';
+import OrderDetailsDialog from '@/components/admin/orders/OrderDetailsDialog';
+import DeleteOrdersDialog from '@/components/admin/orders/DeleteOrdersDialog';
+import BulkOrderActionDialog from '@/components/admin/orders/BulkOrderActionDialog';
 interface FilterState {
   search: string;
   status: string;
@@ -344,7 +280,7 @@ export default function Orders() {
 
   const handleBulkAction = async () => {
     try {
-      let updateData: any = {};
+      const updateData: any = {};
       
       switch (bulkAction) {
         case 'confirm':
@@ -485,156 +421,27 @@ export default function Orders() {
         />
 
         {/* Table des commandes */}
-        <Card>
-          <CardContent className="p-0">
-            {isLoading ? (
-              <div className="p-8 text-center">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4"></div>
-                <p className="text-muted-foreground">Chargement des commandes...</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[50px]">
-                        <Checkbox 
-                          checked={selectedOrders.length === orders.length && orders.length > 0}
-                          onCheckedChange={handleSelectAll}
-                        />
-                      </TableHead>
-                      <TableHead>Numéro</TableHead>
-                      <TableHead>Client</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead>Statut</TableHead>
-                      <TableHead>Régions</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredOrders.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-8">
-                          <Package className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
-                          <p className="text-muted-foreground">Aucune commande trouvée</p>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredOrders.map((order) => (
-                        <TableRow key={order.id}>
-                          <TableCell>
-                            <Checkbox 
-                              checked={selectedOrders.includes(order.id)}
-                              onCheckedChange={() => handleSelectOrder(order.id)}
-                            />
-                          </TableCell>
-                          <TableCell className="font-medium">
-                            {order.order_number}
-                          </TableCell>
-                          <TableCell>
-                            <div>
-                              <p className="font-medium">{getCustomerDisplayName(order)}</p>
-                              <p className="text-sm text-muted-foreground">{order.user.email}</p>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {formatDate(order.created_at)}
-                          </TableCell>
-                          <TableCell className="font-semibold">
-                            {formatPrice(order.total_price)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={getStatusColor(order.status)}>
-                              {getStatusLabel(order.status)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            {order.shipping_country || 'Non spécifié'}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                onClick={() => handleViewOrder(order)}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="sm">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                  <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'confirmed')}>
-                                    Marquer comme confirmée
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'shipped')}>
-                                    Marquer comme expédiée
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'delivered')}>
-                                    Marquer comme livrée
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleMarkAsPackaged(order.id)}>
-                                    Marquer comme emballée
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem 
-                                    className="text-red-600"
-                                    onClick={() => {
-                                      setSelectedOrders([order.id]);
-                                      setDeleteDialogOpen(true);
-                                    }}
-                                  >
-                                    <Trash2 className="h-4 w-4 mr-2" />
-                                    Supprimer
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-
-            {/* Pagination */}
-            {filteredOrders.length > 0 && (
-              <div className="flex items-center justify-between px-6 py-4 border-t">
-                <div className="text-sm text-muted-foreground">
-                  {`${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, totalCount)} sur ${totalCount} commandes`}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={!canGoBack}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="text-sm">
-                    Page {page} sur {totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={!canGoForward}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <OrdersTableCard
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          filteredOrders={filteredOrders}
+          handleMarkAsPackaged={handleMarkAsPackaged}
+          handleNextPage={handleNextPage}
+          handlePreviousPage={handlePreviousPage}
+          handleSelectAll={handleSelectAll}
+          handleSelectOrder={handleSelectOrder}
+          handleUpdateStatus={handleUpdateStatus}
+          handleViewOrder={handleViewOrder}
+          isLoading={isLoading}
+          orders={orders}
+          page={page}
+          pageSize={pageSize}
+          selectedOrders={selectedOrders}
+          setDeleteDialogOpen={setDeleteDialogOpen}
+          setSelectedOrders={setSelectedOrders}
+          totalCount={totalCount}
+          totalPages={totalPages}
+        />
 
         {/* Actions en masse */}
         {selectedOrders.length > 0 && (
@@ -671,320 +478,30 @@ export default function Orders() {
       </div>
 
       {/* Dialog: Détails de la commande */}
-      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Détails de la commande</DialogTitle>
-            <DialogDescription>
-              Informations complètes sur la commande
-            </DialogDescription>
-          </DialogHeader>
-          
-          {selectedOrder && (
-            <div className="space-y-6">
-              {/* En-tête */}
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-2xl font-bold">Commande #{selectedOrder.order_number || selectedOrder.id}</h3>
-                  <p className="text-muted-foreground">
-                    Passée le {formatDate(selectedOrder.created_at)}
-                  </p>
-                </div>
-                <Badge variant="outline" className={getStatusColor(selectedOrder.status)}>
-                  {getStatusLabel(selectedOrder.status)}
-                </Badge>
-              </div>
-
-              <Separator />
-
-              <Tabs defaultValue="infos">
-                <TabsList className="grid grid-cols-3 w-full">
-                  <TabsTrigger value="infos">Informations</TabsTrigger>
-                  <TabsTrigger value="client">Client</TabsTrigger>
-                  <TabsTrigger value="livraison">Livraison</TabsTrigger>
-                </TabsList>
-                
-                <TabsContent value="infos" className="space-y-4 pt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Montant total</span>
-                      </div>
-                      <p className="text-2xl font-bold">
-                        {formatPrice(selectedOrder.total_price)}
-                      </p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Quantité totale</span>
-                      </div>
-                      <p className="text-2xl font-bold">
-                        {selectedOrder.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0}
-                      </p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Vendeur(s)</span>
-                      </div>
-                      <p className="font-medium">{getSellerDisplayName(selectedOrder)}</p>
-                      {selectedOrder.items?.[0]?.listing?.user?.email && (
-                        <p className="text-sm text-muted-foreground">
-                          {selectedOrder.items[0].listing.user.email}
-                        </p>
-                      )}
-                    </div>
-                    
-                    {selectedOrder.transaction && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <DollarSign className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">Paiement</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline">
-                            {selectedOrder.transaction.payment_method}
-                          </Badge>
-                          <Badge variant="outline" className={
-                            selectedOrder.transaction.status === 'completed'
-                              ? 'bg-green-100 text-green-800 border-green-300'
-                              : 'bg-yellow-100 text-yellow-800 border-yellow-300'
-                          }>
-                            {selectedOrder.transaction.status}
-                          </Badge>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Produits commandés</h4>
-                    <div className="space-y-2">
-                      {selectedOrder.items?.map((item, index) => (
-                        <div key={item.id || index} className="p-3 border rounded-lg">
-                          <p className="font-bold">{item.listing?.title || 'Produit sans titre'}</p>
-                          <div className="flex justify-between text-sm text-muted-foreground">
-                            <span>Quantité: {item.quantity}</span>
-                            <span>Prix unitaire: {formatPrice(item.price)}</span>
-                            <span>Sous-total: {formatPrice(item.price * item.quantity)}</span>
-                          </div>
-                          <p className="text-sm mt-1">
-                            Vendeur: {item.listing?.user?.email || 'Inconnu'}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="client" className="space-y-4 pt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Client</span>
-                      </div>
-                      <p className="font-medium">{getCustomerDisplayName(selectedOrder)}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {selectedOrder.user?.email}
-                      </p>
-                      {selectedOrder.user?.phone && (
-                        <p className="text-sm">Téléphone: {selectedOrder.user.phone}</p>
-                      )}
-                    </div>
-                    
-                    {selectedOrder.shipping_address && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">Adresse de livraison</span>
-                        </div>
-                        <p className="text-sm whitespace-pre-wrap">{selectedOrder.shipping_address}</p>
-                      </div>
-                    )}
-                  </div>
-                  
-                  {selectedOrder.customer_notes && (
-                    <div className="space-y-2">
-                      <h4 className="font-medium">Notes du client</h4>
-                      <div className="p-3 border rounded-lg bg-muted/30">
-                        <p className="text-sm whitespace-pre-wrap">{selectedOrder.customer_notes}</p>
-                      </div>
-                    </div>
-                  )}
-                </TabsContent>
-                
-                <TabsContent value="livraison" className="space-y-4 pt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Truck className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Méthode de livraison</span>
-                      </div>
-                      <p className="font-medium">
-                        {selectedOrder.shipping_method || 'Non spécifiée'}
-                      </p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Pays de livraison</span>
-                      </div>
-                      <p className="font-medium">
-                        {selectedOrder.shipping_country || 'Non spécifié'}
-                      </p>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Emballage</span>
-                      </div>
-                      <Badge variant="outline" className={
-                        selectedOrder.is_packaged
-                          ? 'bg-green-100 text-green-800 border-green-300'
-                          : 'bg-yellow-100 text-yellow-800 border-yellow-300'
-                      }>
-                        {selectedOrder.is_packaged ? 'Emballé' : 'Non emballé'}
-                      </Badge>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Dernière mise à jour</span>
-                      </div>
-                      <p className="font-medium">
-                        {formatDate(selectedOrder.updated_at)}
-                      </p>
-                    </div>
-                  </div>
-                </TabsContent>
-              </Tabs>
-
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
-                  Fermer
-                </Button>
-                <Button onClick={() => {
-                  setViewDialogOpen(false);
-                  handleUpdateStatus(selectedOrder.id, 'delivered');
-                }}>
-                  Marquer comme livrée
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <OrderDetailsDialog
+        handleUpdateStatus={handleUpdateStatus}
+        selectedOrder={selectedOrder}
+        setViewDialogOpen={setViewDialogOpen}
+        viewDialogOpen={viewDialogOpen}
+      />
 
       {/* Dialog de suppression */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmer la suppression</DialogTitle>
-            <DialogDescription>
-              Êtes-vous sûr de vouloir supprimer {selectedOrders.length} commande(s) ?
-              Cette action est irréversible.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteDialogOpen(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleBulkDelete}
-            >
-              Supprimer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteOrdersDialog
+        deleteDialogOpen={deleteDialogOpen}
+        handleBulkDelete={handleBulkDelete}
+        selectedOrders={selectedOrders}
+        setDeleteDialogOpen={setDeleteDialogOpen}
+      />
 
       {/* Dialog d'actions en masse */}
-      <Dialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Actions en masse</DialogTitle>
-            <DialogDescription>
-              Appliquer une action à {selectedOrders.length} commande(s) sélectionnée(s)
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('confirm')}
-              >
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Confirmer
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('ship')}
-              >
-                <Truck className="h-4 w-4 mr-2" />
-                Marquer comme expédié
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('deliver')}
-              >
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Marquer comme livré
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('package')}
-              >
-                <Package className="h-4 w-4 mr-2" />
-                Marquer comme emballé
-              </Button>
-              
-              <Button
-                variant="outline"
-                className="justify-start"
-                onClick={() => setBulkAction('cancel')}
-              >
-                <XCircle className="h-4 w-4 mr-2" />
-                Annuler
-              </Button>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setBulkActionDialogOpen(false)}
-            >
-              Annuler
-            </Button>
-            <Button
-              onClick={handleBulkAction}
-              disabled={!bulkAction}
-            >
-              Appliquer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BulkOrderActionDialog
+        bulkAction={bulkAction}
+        bulkActionDialogOpen={bulkActionDialogOpen}
+        handleBulkAction={handleBulkAction}
+        selectedOrders={selectedOrders}
+        setBulkAction={setBulkAction}
+        setBulkActionDialogOpen={setBulkActionDialogOpen}
+      />
     </div>
   );
 }

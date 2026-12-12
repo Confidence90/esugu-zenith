@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { statusLabels } from '@/lib/mock-data';
+import { statusLabels } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 interface OrderFiltersProps {
