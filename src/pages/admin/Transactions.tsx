@@ -1,151 +1,123 @@
-import { useState } from "react";
-import { CreditCard, TrendingUp, Download, Filter, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Search, Download, DollarSign, TrendingUp, Receipt, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import StatCard from "@/components/admin/StatCard";
-
-// Mock data
-const transactionsData = [
-  { id: "TRX-001", date: "2025-01-15 14:30", order: "#CMD001", buyer: "Jean Dupont", seller: "TechStore", amount: 45000, commission: 4500, method: "mobile_money", status: "completed" },
-  { id: "TRX-002", date: "2025-01-15 12:15", order: "#CMD002", buyer: "Marie Martin", seller: "FashionHub", amount: 32000, commission: 3200, method: "card", status: "completed" },
-  { id: "TRX-003", date: "2025-01-14 18:45", order: "#CMD003", buyer: "Pierre Durand", seller: "HomeDecor", amount: 18500, commission: 1850, method: "mobile_money", status: "pending" },
-  { id: "TRX-004", date: "2025-01-14 10:20", order: "#CMD004", buyer: "Sophie Bernard", seller: "GadgetWorld", amount: 27300, commission: 2730, method: "card", status: "completed" },
-  { id: "TRX-005", date: "2025-01-13 16:00", order: "#CMD005", buyer: "Luc Moreau", seller: "BeautyShop", amount: 15800, commission: 1580, method: "mobile_money", status: "failed" },
-];
-
-const statusConfig = {
-  completed: { label: "Complétée", color: "bg-green-100 text-green-800" },
-  pending: { label: "En attente", color: "bg-yellow-100 text-yellow-800" },
-  failed: { label: "Échouée", color: "bg-red-100 text-red-800" },
-};
-
-const methodLabels = {
-  mobile_money: "Mobile Money",
-  card: "Carte bancaire",
-};
+import SimplePagination from "@/components/admin/SimplePagination";
+import { useToast } from "@/hooks/use-toast";
+import { adminPagesApi, type TransactionsResponse } from "@/services/adminPagesApi";
+import {
+  formatDateTime, formatFCFA, paymentMethodLabel, transactionGroupClasses, transactionGroupLabels,
+} from "@/lib/adminFormat";
 
 export default function Transactions() {
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [methodFilter, setMethodFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<TransactionsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
-  const filteredTransactions = transactionsData.filter(transaction =>
-    (transaction.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-     transaction.buyer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-     transaction.order.toLowerCase().includes(searchQuery.toLowerCase())) &&
-    (statusFilter === "all" ? true : transaction.status === statusFilter) &&
-    (methodFilter === "all" ? true : transaction.method === methodFilter)
-  );
+  // Recherche envoyée au serveur après une courte pause de frappe.
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearchQuery(searchInput); setPage(1); }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  const totalAmount = filteredTransactions.reduce((sum, t) => sum + t.amount, 0);
-  const totalCommission = filteredTransactions.reduce((sum, t) => sum + t.commission, 0);
-  const completedTransactions = filteredTransactions.filter(t => t.status === "completed").length;
+  useEffect(() => {
+    setLoading(true);
+    adminPagesApi
+      .getTransactions({ search: searchQuery, status: statusFilter, method: methodFilter, page })
+      .then(setData)
+      .catch((error) => toast({ title: "Erreur", description: error.message, variant: "destructive" }))
+      .finally(() => setLoading(false));
+  }, [searchQuery, statusFilter, methodFilter, page, toast]);
+
+  const handleExport = () =>
+    adminPagesApi
+      .exportTransactions({ search: searchQuery, status: statusFilter, method: methodFilter })
+      .catch((error) => toast({ title: "Erreur d'export", description: error.message, variant: "destructive" }));
+
+  const summary = data?.summary;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* En-tête */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">Gestion des Transactions</h1>
-          <p className="text-muted-foreground">Suivez toutes les transactions financières de la plateforme</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Transactions</h1>
+          <p className="text-muted-foreground">Historique de tous les paiements de la plateforme</p>
         </div>
-        <Button className="gap-2">
+        <Button className="gap-2" onClick={handleExport}>
           <Download className="h-4 w-4" />
           Exporter
         </Button>
       </div>
 
-      {/* Statistiques */}
+      {/* Statistiques (selon les filtres) */}
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard
-          title="Montant total"
-          value={`${totalAmount.toLocaleString()} FCFA`}
-          icon={CreditCard}
-          trend={{ value: 15.3, isPositive: true }}
-          variant="default"
-        />
-        <StatCard
-          title="Commissions"
-          value={`${totalCommission.toLocaleString()} FCFA`}
-          icon={TrendingUp}
-          variant="success"
-        />
-        <StatCard
-          title="Transactions"
-          value={filteredTransactions.length.toString()}
-          icon={CreditCard}
-          variant="default"
-        />
+        <StatCard title="Montant encaissé" value={formatFCFA(summary?.total_amount)} icon={DollarSign} variant="default" />
+        <StatCard title="Commissions" value={formatFCFA(summary?.commission)} icon={TrendingUp} variant="success" />
+        <StatCard title="Transactions" value={summary?.transactions ?? 0} icon={Receipt} variant="default" />
         <StatCard
           title="Taux de réussite"
-          value={`${Math.round((completedTransactions / filteredTransactions.length) * 100)}%`}
-          icon={TrendingUp}
+          value={summary?.success_rate == null ? "—" : `${summary.success_rate} %`}
+          subtitle="Payées / (payées + échouées)"
+          icon={CheckCircle}
           variant="success"
         />
       </div>
 
-      {/* Filtres et recherche */}
+      {/* Filtres et tableau */}
       <Card className="shadow-md">
         <CardHeader>
-          <CardTitle>Liste des transactions</CardTitle>
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <CardTitle>Liste des transactions</CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Commande, e-mail, boutique…"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-9 w-[260px]"
+                />
+              </div>
+              <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
+                <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les statuts</SelectItem>
+                  <SelectItem value="paid">Payées</SelectItem>
+                  <SelectItem value="pending">En attente</SelectItem>
+                  <SelectItem value="failed">Échouées</SelectItem>
+                  <SelectItem value="refunded">Remboursées</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={methodFilter} onValueChange={(v) => { setMethodFilter(v); setPage(1); }}>
+                <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toutes les méthodes</SelectItem>
+                  {(data?.methods || []).map((method) => (
+                    <SelectItem key={method} value={method}>{paymentMethodLabel(method)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher par ID, commande ou acheteur..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[150px]">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
-                <SelectItem value="completed">Complétées</SelectItem>
-                <SelectItem value="pending">En attente</SelectItem>
-                <SelectItem value="failed">Échouées</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={methodFilter} onValueChange={setMethodFilter}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Toutes les méthodes</SelectItem>
-                <SelectItem value="mobile_money">Mobile Money</SelectItem>
-                <SelectItem value="card">Carte bancaire</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           <div className="rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ID Transaction</TableHead>
+                  <TableHead>ID</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Commande</TableHead>
                   <TableHead>Acheteur</TableHead>
@@ -157,33 +129,39 @@ export default function Transactions() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTransactions.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell className="font-medium">{transaction.id}</TableCell>
-                    <TableCell className="text-sm">{transaction.date}</TableCell>
-                    <TableCell className="text-sm font-medium">{transaction.order}</TableCell>
-                    <TableCell>{transaction.buyer}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{transaction.seller}</TableCell>
-                    <TableCell className="font-semibold">{transaction.amount.toLocaleString()} FCFA</TableCell>
-                    <TableCell className="text-success">{transaction.commission.toLocaleString()} FCFA</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {methodLabels[transaction.method as keyof typeof methodLabels]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge 
-                        variant="outline"
-                        className={statusConfig[transaction.status as keyof typeof statusConfig].color}
-                      >
-                        {statusConfig[transaction.status as keyof typeof statusConfig].label}
-                      </Badge>
-                    </TableCell>
+                {loading ? (
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <TableRow key={i}><TableCell colSpan={9}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
+                  ))
+                ) : data?.results.length ? (
+                  data.results.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="font-mono text-xs">TRX-{t.id}</TableCell>
+                      <TableCell className="text-sm">{formatDateTime(t.created_at)}</TableCell>
+                      <TableCell className="font-medium">{t.order_number || "—"}</TableCell>
+                      <TableCell>{t.buyer || "—"}</TableCell>
+                      <TableCell>{t.seller}</TableCell>
+                      <TableCell className="font-semibold">{formatFCFA(t.amount)}</TableCell>
+                      <TableCell className="text-success">{formatFCFA(t.commission)}</TableCell>
+                      <TableCell>{paymentMethodLabel(t.method)}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={transactionGroupClasses[t.status_group]} title={t.status_label}>
+                          {transactionGroupLabels[t.status_group]}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center text-muted-foreground py-8">Aucune transaction</TableCell>
                   </TableRow>
-                ))}
+                )}
               </TableBody>
             </Table>
           </div>
+          {data && (
+            <SimplePagination page={data.page} totalPages={data.total_pages} count={data.count} label="transaction(s)" onPageChange={setPage} />
+          )}
         </CardContent>
       </Card>
     </div>
